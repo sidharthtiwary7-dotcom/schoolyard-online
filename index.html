@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCHOOLYARD Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2ff;color:#1d2942;font-family:system-ui,Segoe UI,sans-serif}main{max-width:900px;margin:auto;padding:20px 14px 45px}.hero{background:#202b46;color:white;border-radius:22px;padding:24px}.hero h1{margin:0;font-size:clamp(30px,6vw,44px)}.hero p{color:#dce4ff;margin-bottom:0}.card{background:white;border:1px solid #dfe5f0;border-radius:17px;padding:17px;margin-top:14px;box-shadow:0 8px 25px #25345a0b}h2{margin:0 0 12px;font-size:20px}.muted,.small{color:#69758c;font-size:13px}.field{margin:10px 0}.field label{display:block;font-weight:700;font-size:13px;margin-bottom:5px}input,textarea{width:100%;border:1px solid #cfd7e6;border-radius:10px;padding:11px;font:inherit}button{border:0;background:#4263eb;color:white;padding:11px 15px;border-radius:10px;font-weight:700;cursor:pointer}button.alt{background:#e9edff;color:#3049b8}button:disabled{opacity:.5}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.roomcode{font-size:32px;font-weight:900;letter-spacing:5px;text-align:center;background:#edf1ff;padding:13px;border-radius:12px;color:#3049b8}.players{display:flex;gap:7px;flex-wrap:wrap}.player{background:#edf1f7;border-radius:99px;padding:7px 10px;font-size:13px}.status{padding:10px;border-radius:10px;background:#edf7ef;color:#236b35;font-size:13px}.warn{background:#fff5e6;color:#8a5100}.hidden{display:none}canvas{width:100%;height:230px;border:2px dashed #cbd4e4;border-radius:12px;touch-action:none;background:white}.school{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.room{background:#eff6ed;border:1px solid #d4e4d0;padding:13px 5px;text-align:center;border-radius:10px;font-size:13px}.log{background:#f6f8fc;border-radius:10px;padding:10px;max-height:150px;overflow:auto;font-size:13px}.log p{margin:5px 0}
+</style>
+</head>
+<body><main>
+<header class="hero"><div>🧟 ONLINE MULTIPLAYER PARTY GAME</div><h1>🏫 SCHOOLYARD</h1><p>Draw it. Bluff it. Survive the school outbreak — together online.</p></header>
+<section id="setup" class="card">
+<h2>Join your friends</h2>
+<div class="field"><label>Your player name</label><input id="name" maxlength="18" placeholder="Enter a nickname"></div>
+<div class="row"><button onclick="createRoom()">Create room</button></div>
+<div class="field"><label>Or enter a room code</label><input id="code" maxlength="6" placeholder="ROOM CODE" style="text-transform:uppercase"></div>
+<button class="alt" onclick="joinRoom()">Join room</button>
+<p id="setupMsg" class="small">You'll need to add your Firebase project configuration before online rooms can connect. Setup guide is below.</p>
+</section>
+<section id="lobby" class="card hidden">
+<div class="row" style="justify-content:space-between"><h2>Room lobby</h2><button class="alt" onclick="copyCode()">Copy room code</button></div>
+<div id="roomCode" class="roomcode">------</div>
+<p class="muted">Share this code with your friends.</p>
+<h2>Players</h2><div id="players" class="players"></div>
+<div id="hostNote" class="status" style="margin-top:12px"></div>
+<div class="row" style="margin-top:14px"><button id="startBtn" onclick="startGame()">Start game</button><button class="alt" onclick="leaveRoom()">Leave room</button></div>
+</section>
+<section id="game" class="card hidden">
+<div class="row" style="justify-content:space-between"><div><h2 id="phaseTitle">Game</h2><div class="small" id="phaseInfo"></div></div><button class="alt" onclick="leaveRoom()">Leave</button></div>
+<div id="gameBody"></div>
+<div class="card" style="background:#f8f9fc;box-shadow:none"><b>Room chat / game log</b><div id="log" class="log"></div><div class="row" style="margin-top:8px"><input id="chatText" placeholder="Send a message" style="flex:1"><button onclick="sendChat()">Send</button></div></div>
+</section>
+<section class="card">
+<h2>🗺️ School map</h2><div class="school"><div class="room">📚 Library</div><div class="room">🧪 Science lab</div><div class="room">🏀 Gym</div><div class="room">🍎 Cafeteria</div><div class="room">🎨 Art room</div><div class="room">🚪 Main gate</div></div>
+<p class="muted">Three modes rotate in one match: Draw & Guess, Truth or Bluff, and Zombie Survival.</p>
+</section>
+<section class="card">
+<h2>⚙️ One-time online setup</h2>
+<ol class="small">
+<li>Create a free project at <b>console.firebase.google.com</b>.</li>
+<li>In Project settings → Your apps, create a Web app and copy its Firebase config.</li>
+<li>Build → Realtime Database → Create database.</li>
+<li>Authentication → Sign-in method → enable Anonymous.</li>
+<li>In the code below, replace the placeholder values in <code>firebaseConfig</code> with your web app config.</li>
+<li>For a quick private test, use the database rules shown below. Before sharing publicly, tighten rules and add validation.</li>
+</ol>
+<pre style="white-space:pre-wrap;background:#f4f6fa;padding:10px;border-radius:10px;font-size:12px">{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}</pre>
+<p class="small">These starter rules are intentionally simple and are not secure for a public game. Do not store private information in this game.</p>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* Paste your Firebase web-app configuration here. */
+const firebaseConfig={apiKey:"AIzaSyDJQ11Hxp1ZMWKPBhEdjqva5bxnwVonqM8",authDomain:"schoolyard-online.firebaseapp.com",databaseURL:"https://schoolyard-online-default-rtdb.firebaseio.com/",projectId:"schoolyard-online",storageBucket:"schoolyard-online.firebasestorage.app",messagingSenderId:"174322215430",appId:"1:174322215430:web:56c70f69e5503901a0f187"};
+let db=null,user=null,roomRef=null,roomId="",myName="",isHost=false,roomData=null,unsub=null,drawCtx=null,painting=false,lastDrawSync=0;
+const $=id=>document.getElementById(id);
+const words=["volcano","basketball","spaceship","pineapple","robot","rainbow","dinosaur","toothbrush","ice cream"];
+const claims=[["I have accidentally worn two different shoes.","I once met a penguin at a bus stop."],["I can name five planets in ten seconds.","I have a secret treehouse library."],["I have stayed awake until sunrise.","I can speak fluent dolphin."],["I have never eaten a mango.","I once rode a camel to school."]];
+function configured(){return !firebaseConfig.apiKey.startsWith("PASTE_")&&!firebaseConfig.projectId.startsWith("PASTE_")}
+async function connect(){if(!configured())throw Error("Add your Firebase config in the HTML file first.");if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);await firebase.auth().signInAnonymously();user=firebase.auth().currentUser;db=firebase.database()}
+function nick(){let n=$("name").value.trim();if(!n){alert("Enter a nickname first.");return null}return n}
+function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+async function createRoom(){myName=nick();if(!myName)return;try{await connect();roomId=code();roomRef=db.ref("rooms/"+roomId);isHost=true;let player={name:myName,joinedAt:Date.now()};await roomRef.set({host:user.uid,createdAt:Date.now(),status:"lobby",players:{[user.uid]:player},phase:"lobby",round:0,log:[{text:myName+" created the room.",at:Date.now()}]});enterRoom()}catch(e){alert(e.message)}}
+async function joinRoom(){myName=nick();if(!myName)return;roomId=$("code").value.trim().toUpperCase();if(roomId.length<4){alert("Enter a valid room code.");return}try{await connect();roomRef=db.ref("rooms/"+roomId);let snap=await roomRef.get();if(!snap.exists())throw Error("Room not found. Check the code.");let data=snap.val();if(data.status!=="lobby")throw Error("This game has already started.");let count=Object.keys(data.players||{}).length;if(count>=8)throw Error("This room is full (8 players maximum).");isHost=false;await roomRef.child("players/"+user.uid).set({name:myName,joinedAt:Date.now()});await addLog(myName+" joined the room.");enterRoom()}catch(e){alert(e.message)}}
+function enterRoom(){$("setup").classList.add("hidden");$("lobby").classList.remove("hidden");$("roomCode").textContent=roomId;roomRef.on("value",snap=>{if(!snap.exists())return;roomData=snap.val();isHost=roomData.host===user.uid;renderRoom()});}
+function renderRoom(){if(!roomData)return;let list=Object.entries(roomData.players||{});$("players").innerHTML=list.map(([id,p])=>`<span class="player">${esc(p.name)}${id===roomData.host?" 👑":""}${id===user.uid?" (you)":""}</span>`).join("");$("hostNote").textContent=isHost?"You are the host. Start when everyone has joined.":"Waiting for the host to start the game…";$("startBtn").classList.toggle("hidden",!isHost);$("lobby").classList.toggle("hidden",roomData.status!=="lobby");$("game").classList.toggle("hidden",roomData.status!=="playing");if(roomData.status==="playing")renderGame();$("log").innerHTML=(roomData.log||[]).slice(-25).map(x=>`<p>${esc(x.text)}</p>`).join("")}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function addLog(text){if(roomRef)await roomRef.child("log").transaction(a=>(a||[]).concat([{text,at:Date.now()}]).slice(-40))}
+async function startGame(){if(!isHost)return;let p=Object.keys(roomData.players||{});if(p.length<2){alert("At least 2 players are needed.");return}let zombie=p[Math.floor(Math.random()*p.length)];await roomRef.update({status:"playing",phase:"draw",round:1,drawer:p[0],word:words[Math.floor(Math.random()*words.length)],zombie,infected:{[zombie]:true},taskDone:0,truthPair:claims[Math.floor(Math.random()*claims.length)],vote:null,drawData:""});await addLog("The game has started!")}
+function renderGame(){let d=roomData,phase=d.phase,players=d.players||{},names=Object.entries(players);$("phaseTitle").textContent=phase==="draw"?"🎨 Draw & Guess":phase==="bluff"?"🤥 Truth or Bluff":phase==="zombie"?"🧟 Zombie Survival":"🏆 Game complete";$("phaseInfo").textContent="Round "+(d.round||1)+" · "+names.length+" players";let html="";
+if(phase==="draw"){let isDrawer=d.drawer===user.uid;html=`<p>${isDrawer?"You are the drawer! Draw the secret word and let your friends guess.":"The drawer is making a picture. Guess what it is!"}</p>${isDrawer?`<div class="status">Your secret word: <b>${esc(d.word)}</b> — don't say it aloud.</div><canvas id="drawCanvas" width="900" height="420"></canvas><div class="row"><button class="alt" onclick="clearDrawing()">Clear</button><button onclick="finishDrawing()">Finish drawing</button></div>`:`<div class="status">Look at the shared drawing below.</div><img id="drawingImage" style="width:100%;max-height:260px;object-fit:contain;background:white;border:1px solid #ddd;border-radius:10px" src="${d.drawData||""}" alt="Drawer's picture"><div class="field"><label>Your guess</label><input id="guessInput" placeholder="I think it is…"></div><button onclick="sendGuess()">Submit guess</button>`}<p class="small">The host can move to the next mode after everyone has guessed.</p>${isHost?`<button class="alt" onclick="hostPhase('bluff')">Next: Truth or Bluff</button>`:""}`;
+}else if(phase==="bluff"){let pair=d.truthPair||claims[0];html=`<p>Read both statements and discuss which one is true. Then submit the group's vote.</p><div class="status">A. ${esc(pair[0])}<br><br>B. ${esc(pair[1])}</div><div class="field"><label>Which statement is true?</label><select id="bluffVote"><option value="0">A</option><option value="1">B</option></select></div><button onclick="voteBluff()">Submit vote</button><p class="small">The host reveals the answer and starts zombie survival.</p>${isHost?`<button class="alt" onclick="hostPhase('zombie')">Next: Zombie Survival</button>`:""}`;
+}else if(phase==="zombie"){let infected=d.infected||{},alive=names.filter(([id])=>!infected[id]);html=`<div class="status">🧟 Starting zombie: <b>${esc(players[d.zombie]?.name||"Unknown")}</b>. ${alive.length} survivor(s) remain.</div><div class="school"><div class="room">📚 Library</div><div class="room">🧪 Science lab</div><div class="room">🏀 Gym</div><div class="room">🍎 Cafeteria</div><div class="room">🎨 Art room</div><div class="room">🚪 Main gate</div></div><p><b>School tasks:</b> ${d.taskDone||0}/3 completed. Survivors need three tasks to unlock the gate.</p><p>${infected[user.uid]?"You are on the zombie team. Choose a survivor to tag.":"You are a survivor. Help complete the school tasks!"}</p>${infected[user.uid]?`<div class="field"><label>Tag a survivor</label><select id="tagTarget">${alive.map(([id,p])=>`<option value="${id}">${esc(p.name)}</option>`).join("")}</select></div><button onclick="tagPlayer()">Tag player</button>`:`<button onclick="completeTask()">Complete a school task (+1 progress)</button><button class="green" style="margin-left:6px" onclick="tryEscape()">Try to escape</button>`}${isHost?`<p><button class="alt" onclick="hostPhase('done')">End game</button></p>`:""}`;
+}else{html=`<h2>🏆 Match finished!</h2><p>The host has ended the game. Thanks for playing!</p>`}
+$("gameBody").innerHTML=html;if(phase==="draw"&&d.drawer===user.uid)setupCanvas()}
+function setupCanvas(){let c=$("drawCanvas");if(!c)return;drawCtx=c.getContext("2d");drawCtx.lineWidth=6;drawCtx.lineCap="round";drawCtx.strokeStyle="#24304a";let point=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};c.onpointerdown=e=>{painting=true;let p=point(e);drawCtx.beginPath();drawCtx.moveTo(...p)};c.onpointermove=e=>{if(!painting)return;let p=point(e);drawCtx.lineTo(...p);drawCtx.stroke();let now=Date.now();if(now-lastDrawSync>700){lastDrawSync=now;roomRef.child("drawData").set(c.toDataURL("image/jpeg",.55))}};c.onpointerup=()=>{painting=false;roomRef.child("drawData").set(c.toDataURL("image/jpeg",.65))};c.onpointercancel=()=>painting=false}
+function clearDrawing(){let c=$("drawCanvas");if(c){c.getContext("2d").clearRect(0,0,c.width,c.height);roomRef.child("drawData").set("")}}
+async function finishDrawing(){let c=$("drawCanvas");if(c)await roomRef.update({drawData:c.toDataURL("image/jpeg",.65),drawFinished:true});await addLog("The drawing is ready for guesses.")}
+async function sendGuess(){let g=$("guessInput").value.trim();if(!g)return;await addLog(myName+" guessed: "+g);if(g.toLowerCase()===String(roomData.word).toLowerCase())await addLog("Correct guess!");}
+async function voteBluff(){let v=+$("bluffVote").value;await roomRef.child("votes/"+user.uid).set(v);await addLog(myName+" submitted a Truth or Bluff vote.")}
+async function completeTask(){if((roomData.taskDone||0)>=3)return;await roomRef.child("taskDone").transaction(n=>Math.min(3,(n||0)+1));await addLog(myName+" completed a school task.")}
+async function tryEscape(){if((roomData.taskDone||0)<3){alert("Complete all 3 school tasks first.");return}await roomRef.update({phase:"done",winner:"survivors"});await addLog("Survivors escaped through the main gate!")}
+async function tagPlayer(){let id=$("tagTarget").value;if(!id)return;await roomRef.child("infected/"+id).set(true);await addLog(myName+" tagged "+roomData.players[id].name+" — they joined the zombie team!");let count=Object.keys(roomData.players||{}).filter(x=>!((roomData.infected||{})[x])&&x!==id).length;if(count===0)await roomRef.update({phase:"done",winner:"zombies"})}
+async function hostPhase(phase){if(!isHost)return;if(phase==="bluff")await roomRef.update({phase,truthPair:claims[Math.floor(Math.random()*claims.length)]});else if(phase==="zombie"){let ids=Object.keys(roomData.players||{}),z=ids[Math.floor(Math.random()*ids.length)];await roomRef.update({phase,zombie:z,infected:{[z]:true},taskDone:0})}else await roomRef.update({phase});await addLog("Host changed the game mode to "+phase+".")}
+async function sendChat(){let t=$("chatText").value.trim();if(!t)return;$("chatText").value="";await addLog(myName+": "+t)}
+async function copyCode(){try{await navigator.clipboard.writeText(roomId);alert("Room code copied: "+roomId)}catch(e){alert("Room code: "+roomId)}}
+async function leaveRoom(){if(roomRef&&user){await roomRef.child("players/"+user.uid).remove().catch(()=>{});if(isHost)await roomRef.update({status:"closed"}).catch(()=>{});roomRef.off()}location.reload()}
+</script>
+</body></html>
