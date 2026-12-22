@@ -1,32 +1,115 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>SCHOOLYARD 3D</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SCHOOLYARD 3D: Stealth & Physics</title>
 <style>
-:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#17243a;background:#0e1726}*{box-sizing:border-box}body{margin:0;overflow:hidden}button,input{font:inherit}button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;background:#f7c948;color:#26334a;cursor:pointer}button.secondary{background:#e5edf8;color:#26334a}.panel{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));background:#fff;border-radius:22px;padding:22px;box-shadow:0 20px 80px #0008}.panel h1{font-size:34px;margin:0 0 4px}.panel p{color:#64748b;margin:5px 0 16px}.panel input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;margin:6px 0 12px}.actions{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:12px;color:#64748b}.hidden{display:none!important}#hud{position:fixed;z-index:3;inset:0;pointer-events:none;color:white;text-shadow:0 2px 5px #0009}#brand{position:absolute;top:14px;left:14px;background:#17243acc;border:1px solid #ffffff30;border-radius:14px;padding:9px 13px;font-weight:900;letter-spacing:1px}#room{position:absolute;top:14px;right:14px;background:#17243acc;border-radius:14px;padding:9px 12px;font-size:13px}#hint{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#17243acc;border-radius:12px;padding:9px 13px;font-size:13px;white-space:nowrap}#players{position:absolute;top:62px;right:14px;background:#17243acc;border-radius:12px;padding:9px 12px;font-size:12px;min-width:120px}#joystick{position:fixed;z-index:4;left:22px;bottom:24px;width:122px;height:122px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff55;touch-action:none;display:none}#stick{position:absolute;width:48px;height:48px;left:35px;top:35px;border-radius:50%;background:#fff9;box-shadow:0 3px 12px #0004}#lookNote{position:fixed;right:16px;bottom:20px;z-index:3;color:#fff;background:#17243a99;padding:8px 10px;border-radius:10px;font-size:11px;pointer-events:none}#status{margin-top:12px;min-height:18px;color:#b45309;font-size:13px}
-@media(pointer:coarse){#joystick{display:block}#hint{bottom:160px}#lookNote{bottom:28px}}
+:root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#17243a;background:#0e1726}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;user-select:none;touch-action:none}
+button,input{font:inherit}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:800;background:#f7c948;color:#26334a;cursor:pointer;transition:transform .08s,opacity .15s}
+button:active{transform:scale(.96)}
+button.secondary{background:#e5edf8;color:#26334a}
+button:disabled{opacity:.5;cursor:not-allowed}
+.panel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 28px));background:#fffffffa;border-radius:22px;padding:22px;box-shadow:0 20px 80px #000a;backdrop-filter:blur(8px)}
+.panel h1{font-size:32px;margin:0 0 4px;letter-spacing:-.5px}
+.panel p{color:#64748b;margin:5px 0 14px;font-size:14px}
+.panel input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:11px;margin:6px 0 12px;font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.small{font-size:12px;color:#64748b}
+.hidden{display:none!important}
+#hud{position:fixed;z-index:4;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 6px #000b}
+#brand{position:absolute;top:14px;left:14px;background:#17243ad9;border:1px solid #ffffff2a;border-radius:14px;padding:8px 13px;font-weight:900;letter-spacing:.8px;font-size:14px}
+#objective{position:absolute;top:56px;left:14px;background:#17243acc;border-left:4px solid #f7c948;border-radius:8px;padding:7px 11px;font-size:12px;max-width:270px;line-height:1.35}
+#room{position:absolute;top:14px;right:14px;background:#17243ad9;border-radius:14px;padding:8px 12px;font-size:13px;font-weight:700}
+#players{position:absolute;top:56px;right:14px;background:#17243acc;border-radius:12px;padding:8px 12px;font-size:12px;min-width:120px}
+#inv{position:absolute;top:106px;right:14px;background:#17243acc;border-radius:12px;padding:6px 11px;font-size:12px;display:flex;align-items:center;gap:6px}
+#roleBadge{position:absolute;top:144px;right:14px;background:#17243acc;border-radius:12px;padding:5px 10px;font-size:11px;color:#fde68a}
+#hideBanner{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);background:#0f766eee;border:1px solid #99f6e4;border-radius:999px;padding:6px 16px;font-weight:800;font-size:12px}
+#prompt{position:absolute;bottom:78px;left:50%;transform:translateX(-50%);background:#f7c948;color:#17243a;text-shadow:none;font-weight:800;border-radius:999px;padding:7px 16px;font-size:13px;box-shadow:0 6px 20px #0006;white-space:nowrap}
+#alertBanner{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#dc2626ee;border:1px solid #fca5a5;border-radius:999px;padding:7px 18px;font-weight:900;font-size:13px;letter-spacing:.5px;animation:pulse 1s infinite alternate}
+@keyframes pulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.05)}}
+#hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#17243acc;border-radius:12px;padding:8px 13px;font-size:12px;white-space:nowrap}
+#joystick{position:fixed;z-index:5;left:20px;bottom:22px;width:120px;height:120px;border-radius:50%;background:#ffffff24;border:2px solid #ffffff55;touch-action:none;display:none}
+#stick{position:absolute;width:46px;height:46px;left:35px;top:35px;border-radius:50%;background:#fffb;box-shadow:0 3px 12px #0005}
+#touchActions{position:fixed;z-index:5;right:18px;bottom:24px;display:none;flex-direction:column;gap:10px;align-items:flex-end}
+.tbtn{width:58px;height:58px;border-radius:50%;background:#17243acc;color:#fff;border:2px solid #ffffff55;font-weight:900;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 4px 16px #0006}
+.tbtn.active{background:#f7c948;color:#17243a;border-color:#fff}
+.trow{display:flex;gap:10px}
+#status{margin-top:10px;min-height:18px;color:#b45309;font-size:13px;font-weight:600}
+#caughtOverlay,#winOverlay{position:fixed;z-index:12;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;backdrop-filter:blur(4px)}
+#caughtOverlay{background:#7f1d1dd9}
+#winOverlay{background:#065f46d9}
+#caughtOverlay h2,#winOverlay h2{font-size:38px;margin:0 0 8px}
+@media(pointer:coarse){#joystick{display:block}#touchActions{display:flex}#hint{display:none}#prompt{bottom:150px}#hideBanner{bottom:192px}}
 </style>
 </head>
 <body>
+
 <div id="menu" class="panel">
-  <div style="font-size:12px;font-weight:900;letter-spacing:2px;color:#64748b">ONLINE 3D SCHOOL WORLD</div>
-  <h1>🏫 SCHOOLYARD</h1><p>Explore the campus with your friends.</p>
-  <label class="small" for="name">PLAYER NAME</label><input id="name" maxlength="16" placeholder="Your nickname">
+  <div style="font-size:11px;font-weight:900;letter-spacing:2px;color:#64748b">MULTIPLAYER PHYSICS &amp; STEALTH</div>
+  <h1>🏫 SCHOOLYARD 3D</h1>
+  <p>Sneak past the Caretaker, hide in lockers, climb, solve puzzles, and unlock the basement with friends.</p>
+  <label class="small" for="name">PLAYER NAME</label>
+  <input id="name" maxlength="16" placeholder="Your nickname">
   <div class="actions"><button id="create">Create room</button></div>
-  <div style="margin-top:14px"><label class="small" for="code">JOIN WITH ROOM CODE</label><input id="code" maxlength="6" placeholder="6-character code" style="text-transform:uppercase"><button id="join" class="secondary">Join room</button></div>
-  <div id="status">Add your existing Firebase web config in this file before playing.</div>
-  <p class="small" style="margin:14px 0 0">Desktop: WASD / arrow keys to move, mouse to look. Phone: joystick to move, drag the screen to look.</p>
+  <div style="margin-top:12px">
+    <label class="small" for="code">JOIN WITH ROOM CODE</label>
+    <input id="code" maxlength="6" placeholder="6-character code" style="text-transform:uppercase">
+    <button id="join" class="secondary">Join room</button>
+  </div>
+  <div id="status">Ready to connect.</div>
+  <p class="small" style="margin:12px 0 0">
+    <b>Desktop:</b> WASD move · Shift run · Space jump · W/S on ladder climb · E grab/hide/use · Drag mouse to look<br>
+    <b>Mobile:</b> Joystick · Jump/Run/Grab buttons · Drag screen to look
+  </p>
 </div>
-<div id="hud" class="hidden"><div id="brand">🏫 SCHOOLYARD 3D</div><div id="room">ROOM: ------</div><div id="players">Players: 1</div><div id="hint">WASD to move · Mouse to look</div></div>
-<div id="joystick"><div id="stick"></div></div><div id="lookNote" class="hidden">Drag to look around</div>
+
+<div id="hud" class="hidden">
+  <div id="brand">🏫 SCHOOLYARD 3D</div>
+  <div id="objective">Objective: Press the switch (or place a crate on it), grab the Basement Key in the Science Lab, and unlock the Basement.</div>
+  <div id="room">ROOM: ------</div>
+  <div id="players">Players: 1</div>
+  <div id="inv">🎒 <span id="invText">Empty</span></div>
+  <div id="roleBadge">Role: Player</div>
+  <div id="alertBanner" class="hidden">⚠️ CARETAKER ALERTED!</div>
+  <div id="hideBanner" class="hidden">🚪 HIDING — Stay quiet!</div>
+  <div id="prompt" class="hidden">Press E</div>
+  <div id="hint">WASD move · Shift run · Space jump · W/S climb · E grab/hide/use · Drag to look</div>
+</div>
+
+<div id="joystick"><div id="stick"></div></div>
+<div id="touchActions">
+  <div class="trow">
+    <button id="btnGrab" class="tbtn">GRAB</button>
+    <button id="btnRun" class="tbtn">RUN</button>
+  </div>
+  <button id="btnJump" class="tbtn" style="width:68px;height:68px;background:#f7c948;color:#17243a;border-color:#fff">JUMP</button>
+</div>
+
+<div id="caughtOverlay" class="hidden">
+  <h2>🚨 CAUGHT!</h2>
+  <p>The Caretaker spotted you sneaking around after hours.</p>
+  <button id="respawnBtn">Try Again</button>
+</div>
+
+<div id="winOverlay" class="hidden">
+  <h2>🔓 BASEMENT UNLOCKED!</h2>
+  <p id="winSub">You slipped into the locked school basement and beat the Caretaker.</p>
+  <button id="continueBtn">Keep Exploring</button>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.13.1/rapier.es.js';
 
-// IMPORTANT: Copy the firebaseConfig object from your currently working index.html here.
+// Existing Firebase configuration (unchanged)
 const firebaseConfig = {
   apiKey: 'AIzaSyDJQ11Hxp1ZMWKPBhEdjqva5bxnwVonqM8',
   authDomain: 'schoolyard-online.firebaseapp.com',
@@ -37,33 +120,1414 @@ const firebaseConfig = {
   appId: '1:174322215430:web:56c70f69e5503901a0f187'
 };
 
-const $=id=>document.getElementById(id);let db,user,roomRef,roomId='',myName='',playersRef,moveX=0,moveZ=0,yaw=0,pitch=.25,keys={},lastSend=0,remote={},myAvatar,scene,camera,renderer,clock;
-const status=t=>$('status').textContent=t;
-function validConfig(){return !firebaseConfig.apiKey.startsWith('PASTE_')&&!firebaseConfig.appId.startsWith('PASTE_')}
-async function connect(){if(!validConfig())throw Error('First copy your existing Firebase apiKey and appId into this file.');if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);await firebase.auth().signInAnonymously();user=firebase.auth().currentUser;db=firebase.database()}
-function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase()}
-async function enter(create){myName=$('name').value.trim();if(!myName){status('Enter a player name first.');return}try{await connect();if(create){roomId=makeCode();roomRef=db.ref('rooms/'+roomId);await roomRef.set({host:user.uid,status:'playing',world:'schoolyard-3d',players:{[user.uid]:{name:myName,x:0,z:8,yaw:0,joinedAt:Date.now()}}})}else{roomId=$('code').value.trim().toUpperCase();if(roomId.length!==6)throw Error('Enter the 6-character room code.');roomRef=db.ref('rooms/'+roomId);const snap=await roomRef.get();if(!snap.exists())throw Error('Room not found. Check the code.');if(snap.child('status').val()==='closed')throw Error('This room is closed.');const count=snap.child('players').numChildren();if(count>=12)throw Error('Room is full (12 players).');await roomRef.child('players/'+user.uid).set({name:myName,x:0,z:8,yaw:0,joinedAt:Date.now()})}startWorld();$('menu').classList.add('hidden');$('hud').classList.remove('hidden');$('lookNote').classList.remove('hidden');$('room').textContent='ROOM: '+roomId;playersRef=roomRef.child('players');playersRef.on('value',s=>syncPlayers(s.val()||{}));window.addEventListener('beforeunload',()=>roomRef?.child('players/'+user.uid).remove());}catch(e){status(e.message);}}
-$('create').onclick=()=>enter(true);$('join').onclick=()=>enter(false);
-function mat(color){return new THREE.MeshStandardMaterial({color,roughness:.88})}
-function box(x,y,z,sx,sy,sz,color){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
-function building(x,z,w,d,h,color,label){box(x,h/2,z,w,h,d,color);box(x,h+.15,z,w+.3,.3,d+.3,'#d9e2ed');for(let xx=x-w/2+1.2;xx<x+w/2-.5;xx+=2){box(xx,h*.62,z-d/2-.02,.85,1,.08,'#9bd5ee');box(xx,h*.62,z+d/2+.02,.85,1,.08,'#9bd5ee')}box(x,.85,z-d/2-.07,1.5,1.7,.16,'#4b5563');const sign=box(x,h+.7,z-d/2-.25,Math.min(w*.8,7),.75,.18,'#fff1b8');const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d');c.fillStyle='#23324b';c.font='bold 48px Arial';c.textAlign='center';c.fillText(label,256,82);sign.material=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas)});}
-function character(color,name){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),mat(color));body.position.y=1.05;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),mat('#f0c7a4'));head.position.y=1.85;head.castShadow=true;g.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.35,16,8,0,Math.PI*2,0,Math.PI/2),mat('#3b2b24'));hair.position.y=2.02;g.add(hair);const eyeMat=mat('#17243a');for(const x of [-.12,.12]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),eyeMat);eye.position.set(x,1.88,.3);g.add(eye)}g.userData.label=name;return g}
-function startWorld(){scene=new THREE.Scene();scene.background=new THREE.Color('#9bd5f5');scene.fog=new THREE.Fog('#9bd5f5',45,105);camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);clock=new THREE.Clock();scene.add(new THREE.HemisphereLight('#e7f6ff','#56704d',2));const sun=new THREE.DirectionalLight('#fff3d7',2.2);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mat('#69a95e'));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-// Paths, quad, campus buildings and small props
-box(0,.04,0,12,.08,100,'#d8c9a8');box(0,.05,0,100,.08,12,'#d8c9a8');box(0,.08,0,22,.1,22,'#8bbd72');
-building(-20, -22,18,13,8,'#f1c27d','MAIN SCHOOL');building(20,-22,15,13,7,'#b5d6ed','LIBRARY');building(-22,18,15,13,7,'#d9b7ed','SCIENCE LAB');building(21,18,17,14,8,'#f3a7a0','GYM');building(0,-43,20,10,6,'#e6dfb6','CAFETERIA');building(0,43,16,10,5,'#b8d9a5','ART ROOM');
-// sports court
-box(0,.12,29,25,.12,15,'#c66d56');for(let z=22;z<=36;z+=14)box(0,.2,z,24,.08,.12,'#fff');box(0,.22,29,.12,.08,14,'#fff');
-// trees
-for(let i=0;i<48;i++){let x=(Math.random()-.5)*110,z=(Math.random()-.5)*110;if(Math.abs(x)<13||Math.abs(z)<13)continue;box(x,.9,z,.45,1.8,.45,'#76513a');const crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,10,8),mat(i%2?'#368653':'#4b995a'));crown.position.set(x,3,z);crown.castShadow=true;scene.add(crown)}
-// benches
-for(let i=0;i<5;i++){let x=-9+i*4;box(x,.65,9,2,.18,.65,'#805333');box(x,.35,9,1.8,.5,.12,'#805333')}
-myAvatar=character('#4169e1',myName);scene.add(myAvatar);myAvatar.position.set(0,0,8);camera.position.set(0,5,15);window.addEventListener('resize',resize);setupControls();animate();}
-function resize(){if(!camera)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
-function syncPlayers(data){let count=0;for(const [id,p] of Object.entries(data)){count++;if(id===user.uid)continue;if(!remote[id]){remote[id]=character(['#e8795d','#8b70cf','#e0aa36','#38a69a'][count%4],p.name||'Player');scene.add(remote[id])}remote[id].position.set(Number(p.x)||0,0,Number(p.z)||0);remote[id].rotation.y=Number(p.yaw)||0;remote[id].userData.targetName=p.name||'Player'}for(const id of Object.keys(remote)){if(!data[id]){scene.remove(remote[id]);delete remote[id]}}$('players').textContent='Players: '+count}
-function setupControls(){window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});let drag=false,px=0,py=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;yaw-=dx*.006;pitch=Math.max(-.15,Math.min(.75,pitch+dy*.003))});renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('pointercancel',()=>drag=false);
-const joy=$('joystick'),stick=$('stick');let active=false;function joyMove(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=38;if(len>max){dx=dx/len*max;dy=dy/len*max}stick.style.transform=`translate(${dx}px,${dy}px)`;moveX=dx/max;moveZ=dy/max}joy.addEventListener('pointerdown',e=>{active=true;joy.setPointerCapture(e.pointerId);joyMove(e)});joy.addEventListener('pointermove',e=>{if(active)joyMove(e)});function end(){active=false;moveX=moveZ=0;stick.style.transform=''}joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end)}
-function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.05);let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-moveZ;let side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+moveX;let len=Math.hypot(f,side);if(len>1){f/=len;side/=len}if(len>.05){let speed=dt*9;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*side)*speed;let dz=(Math.cos(yaw)*f-Math.sin(yaw)*side)*speed;myAvatar.position.x=THREE.MathUtils.clamp(myAvatar.position.x+dx,-48,48);myAvatar.position.z=THREE.MathUtils.clamp(myAvatar.position.z+dz,-48,48);myAvatar.rotation.y=Math.atan2(dx,dz)}let target=new THREE.Vector3(myAvatar.position.x,1.4,myAvatar.position.z);let behind=new THREE.Vector3(Math.sin(yaw)*9,4.2+pitch*3,Math.cos(yaw)*9);camera.position.lerp(target.clone().add(behind),.12);camera.lookAt(target);let now=Date.now();if(now-lastSend>140&&roomRef&&user){lastSend=now;roomRef.child('players/'+user.uid).update({x:+myAvatar.position.x.toFixed(2),z:+myAvatar.position.z.toFixed(2),yaw:+myAvatar.rotation.y.toFixed(2)}).catch(()=>{})}renderer.render(scene,camera)}
+const FIXED_DT = 1 / 60;
+const MAX_ROOM_PLAYERS = 12;
+const CRATE_LEASE_MS = 2500;
+const INTENT_MAX_AGE_MS = 15000;
+const INTENT_MAX_FUTURE_MS = 5000;
+const $ = id => document.getElementById(id);
+
+let db, user, roomRef, roomId = '', myName = '', hostUid = '';
+let playersRef, hostRef, worldStateRef, cratesRef, caretakerRef, intentsRef, electionLockRef;
+let playersMap = {};
+let moveX = 0, moveZ = 0, yaw = 0, pitch = 0.28, keys = {}, touchRun = false;
+let lastPlayerSend = 0, lastWorldSend = 0, lastCrateSend = 0, lastCaretakerSend = 0, lastBasementIntentSend = 0;
+let remote = {}, myAvatar, scene, camera, renderer, clock, accumulator = 0;
+let world, playerBody, playerCollider;
+let staticObstacles = [];
+let dynamicObjects = [];
+let doors = [];
+let keysList = [];
+let switchObj = null;
+let basementZone = null;
+let climbZones = [];
+let hidingSpots = [];
+let hidingSpot = null;
+let heldObject = null;
+let hasKey = false;
+let hostHydrated = false;
+let worldStateCache = { switchPressed: false, keys: [false], doors: {}, basementUnlocked: false, completedBy: null, claimedBy: {} };
+let winShown = false, caught = false;
+let npc = null;
+let myPlayerDisconnectRef = null;
+let myHostDisconnectRef = null;
+let heldCrateDisconnectRef = null;
+let electionInFlight = false;
+let leavingRoom = false;
+let processedIntents = new Set();
+
+const status = t => $('status').textContent = t;
+const isHost = () => !!(user && hostUid && user.uid === hostUid);
+
+function validConfig() {
+  return !firebaseConfig.apiKey.startsWith('PASTE_') && !firebaseConfig.appId.startsWith('PASTE_');
+}
+async function connect() {
+  if (!validConfig()) throw Error('First copy your existing Firebase apiKey and appId into this file.');
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  await firebase.auth().signInAnonymously();
+  user = firebase.auth().currentUser;
+  db = firebase.database();
+}
+function makeCode() {
+  return Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+async function enter(create) {
+  myName = $('name').value.trim();
+  if (!myName) { status('Enter a player name first.'); return; }
+  $('create').disabled = true; $('join').disabled = true;
+  status('Loading 3D physics engine...');
+  try {
+    await Promise.all([connect(), RAPIER.init()]);
+    const initialPlayer = {
+      name: myName,
+      x: 0, y: 1.6, z: 12,
+      yaw: 0, hidden: false,
+      joinedAt: firebase.database.ServerValue.TIMESTAMP
+    };
+
+    if (create) {
+      roomId = makeCode();
+      hostUid = user.uid;
+      roomRef = db.ref('rooms/' + roomId);
+      await roomRef.set({
+        host: user.uid,
+        status: 'playing',
+        worldMeta: { id: 'schoolyard-3d' },
+        world: {
+          state: {
+            switchPressed: false,
+            keys: [false],
+            doors: { corridor_gate: false, basement_door: false },
+            basementUnlocked: false,
+            completedBy: null,
+            claimedBy: {}
+          },
+          crates: {},
+          caretaker: { x: 0, z: -14, yaw: 0, state: 'patrol' },
+          intents: {}
+        },
+        players: { [user.uid]: initialPlayer }
+      });
+    } else {
+      roomId = $('code').value.trim().toUpperCase();
+      if (roomId.length !== 6) throw Error('Enter the 6-character room code.');
+      roomRef = db.ref('rooms/' + roomId);
+      const metaSnap = await roomRef.get();
+      if (!metaSnap.exists()) throw Error('Room not found. Check the code.');
+      if (metaSnap.child('status').val() === 'closed') throw Error('This room is closed.');
+      hostUid = metaSnap.child('host').val() || '';
+
+      const txResult = await roomRef.child('players').transaction(current => {
+        const map = current || {};
+        if (map[user.uid]) {
+          map[user.uid] = { ...map[user.uid], ...initialPlayer };
+          return map;
+        }
+        if (Object.keys(map).length >= MAX_ROOM_PLAYERS) return;
+        map[user.uid] = initialPlayer;
+        return map;
+      });
+      if (!txResult.committed) throw Error(`Room is full (${MAX_ROOM_PLAYERS} players).`);
+    }
+
+    startWorld();
+    setupDisconnectHandlers();
+    setupMultiplayerSync();
+
+    $('menu').classList.add('hidden');
+    $('hud').classList.remove('hidden');
+    $('room').textContent = 'ROOM: ' + roomId;
+    updateRoleBadge();
+
+    window.addEventListener('beforeunload', cleanupBeforeUnload);
+  } catch (e) {
+    status(e.message || 'Could not connect.');
+    $('create').disabled = false; $('join').disabled = false;
+  }
+}
+
+function updateRoleBadge() {
+  $('roleBadge').textContent = isHost() ? 'Role: Host (Authoritative)' : 'Role: Player';
+}
+
+function setupDisconnectHandlers() {
+  myPlayerDisconnectRef = roomRef.child('players/' + user.uid).onDisconnect();
+  myPlayerDisconnectRef.remove();
+  syncHostDisconnectHandler();
+}
+
+function syncHostDisconnectHandler() {
+  if (isHost() && !leavingRoom) {
+    if (!myHostDisconnectRef) {
+      myHostDisconnectRef = roomRef.child('host').onDisconnect();
+      myHostDisconnectRef.remove();
+    }
+  } else if (myHostDisconnectRef) {
+    myHostDisconnectRef.cancel().catch(() => {});
+    myHostDisconnectRef = null;
+  }
+}
+
+function bindCrateDisconnect(crateId) {
+  if (heldCrateDisconnectRef) {
+    heldCrateDisconnectRef.cancel().catch(() => {});
+    heldCrateDisconnectRef = null;
+  }
+  if (!cratesRef || !crateId) return;
+  heldCrateDisconnectRef = cratesRef.child(crateId).onDisconnect();
+  heldCrateDisconnectRef.update({ ownerUid: null, ownerUntil: 0 });
+}
+
+function clearCrateDisconnect() {
+  if (heldCrateDisconnectRef) {
+    heldCrateDisconnectRef.cancel().catch(() => {});
+    heldCrateDisconnectRef = null;
+  }
+}
+
+function cleanupBeforeUnload() {
+  leavingRoom = true;
+  releaseHeldCrateAuthority(false);
+  // Cancel host onDisconnect so a departing host never wipes a newly elected host
+  if (myHostDisconnectRef) {
+    myHostDisconnectRef.cancel().catch(() => {});
+    myHostDisconnectRef = null;
+  }
+  roomRef?.child('players/' + user.uid).remove().catch(() => {});
+}
+
+async function electNewHost(excludeUid = null) {
+  if (!roomRef || !user || electionInFlight || leavingRoom) return;
+  electionInFlight = true;
+  try {
+    const snap = await roomRef.child('players').get();
+    const map = snap.val() || {};
+    const candidates = Object.entries(map)
+      .filter(([uid]) => uid !== excludeUid)
+      .sort((a, b) => {
+        const ja = Number(a[1]?.joinedAt) || 0;
+        const jb = Number(b[1]?.joinedAt) || 0;
+        if (ja !== jb) return ja - jb;
+        return a[0].localeCompare(b[0]);
+      });
+    if (!candidates.length) return;
+    const nextHostUid = candidates[0][0];
+
+    const now = Date.now();
+    const lockRes = await electionLockRef.transaction(cur => {
+      if (!cur || now - (cur.at || 0) > 4500 || cur.holder === user.uid) {
+        return { holder: user.uid, at: now };
+      }
+      return;
+    });
+    if (!lockRes.committed) return;
+
+    await roomRef.child('host').transaction(cur => {
+      if (!cur || cur === excludeUid || !map[cur]) return nextHostUid;
+      return cur;
+    });
+    await electionLockRef.remove().catch(() => {});
+  } finally {
+    electionInFlight = false;
+  }
+}
+
+async function hydrateHostFromFirebase() {
+  if (!isHost() || !roomRef) return;
+  hostHydrated = false;
+  try {
+    const [stateSnap, cratesSnap, careSnap] = await Promise.all([
+      worldStateRef.get().catch(() => null),
+      cratesRef.get().catch(() => null),
+      caretakerRef.get().catch(() => null)
+    ]);
+
+    if (stateSnap && stateSnap.exists()) {
+      applyRemoteWorldState(stateSnap.val());
+    }
+
+    if (cratesSnap && cratesSnap.exists()) {
+      const cData = cratesSnap.val() || {};
+      const now = Date.now();
+      for (const obj of dynamicObjects) {
+        const c = cData[obj.id];
+        if (!c) continue;
+        const x = Number(c.x), y = Number(c.y), z = Number(c.z);
+        if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+          obj.body.setTranslation({ x, y, z }, true);
+          obj.body.setRotation({
+            x: Number(c.qx) || 0,
+            y: Number(c.qy) || 0,
+            z: Number(c.qz) || 0,
+            w: Number.isFinite(Number(c.qw)) ? Number(c.qw) : 1
+          }, true);
+          obj.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          obj.mesh.position.set(x, y, z);
+          obj.remoteTarget = null;
+        }
+        const ownerValid = !!(c.ownerUid && playersMap[c.ownerUid] && c.ownerUntil && now < c.ownerUntil);
+        obj.ownerUid = ownerValid ? c.ownerUid : null;
+        obj.ownerUntil = ownerValid ? c.ownerUntil : 0;
+      }
+    }
+
+    if (careSnap && careSnap.exists() && npc) {
+      const care = careSnap.val();
+      const cx = Number(care.x), cz = Number(care.z);
+      if (Number.isFinite(cx) && Number.isFinite(cz)) {
+        npc.pos.set(cx, 0, cz);
+        npc.targetPos = null;
+        npc.yaw = Number(care.yaw) || 0;
+        npc.state = care.state || 'patrol';
+        npc.group.position.copy(npc.pos);
+        npc.group.rotation.y = npc.yaw;
+      }
+    }
+  } finally {
+    hostHydrated = true;
+    publishWorldState(true);
+    publishCrates(true);
+  }
+}
+
+$('create').onclick = () => enter(true);
+$('join').onclick = () => enter(false);
+$('respawnBtn').onclick = () => resetPlayer();
+$('continueBtn').onclick = () => $('winOverlay').classList.add('hidden');
+
+function applyRemoteWorldState(state) {
+  if (!state) return;
+  worldStateCache = {
+    switchPressed: !!state.switchPressed,
+    keys: Array.isArray(state.keys) ? state.keys.map(Boolean) : [false],
+    doors: { ...(state.doors || {}) },
+    basementUnlocked: !!state.basementUnlocked,
+    completedBy: state.completedBy || null,
+    claimedBy: { ...(state.claimedBy || {}) }
+  };
+
+  if (switchObj) switchObj.pressed = worldStateCache.switchPressed;
+
+  worldStateCache.keys.forEach((collected, i) => {
+    if (keysList[i]) {
+      keysList[i].collected = collected;
+      keysList[i].mesh.visible = !collected;
+    }
+  });
+
+  hasKey = !!(worldStateCache.claimedBy && worldStateCache.claimedBy[user.uid]);
+  updateInvUI();
+
+  for (const d of doors) {
+    if (worldStateCache.doors[d.id] !== undefined) {
+      d.open = !!worldStateCache.doors[d.id];
+    }
+  }
+
+  if (basementZone) basementZone.unlocked = worldStateCache.basementUnlocked;
+
+  if (worldStateCache.basementUnlocked && !winShown) {
+    winShown = true;
+    const who = worldStateCache.completedBy ? playersMap[worldStateCache.completedBy]?.name || 'Your team' : 'Your team';
+    $('winSub').textContent = `${who} unlocked the school basement!`;
+    $('winOverlay').classList.remove('hidden');
+  } else if (hasKey) {
+    $('objective').textContent = 'Objective: Unlock the red Basement Door inside the Main School!';
+  } else if (worldStateCache.keys[0]) {
+    $('objective').textContent = 'Objective: A teammate has the Basement Key — guard the Basement Door!';
+  }
+}
+
+function setupMultiplayerSync() {
+  playersRef = roomRef.child('players');
+  hostRef = roomRef.child('host');
+  worldStateRef = roomRef.child('world/state');
+  cratesRef = roomRef.child('world/crates');
+  caretakerRef = roomRef.child('world/caretaker');
+  intentsRef = roomRef.child('world/intents');
+  electionLockRef = roomRef.child('world/hostElectionLock');
+
+  hostRef.on('value', async s => {
+    const newHost = s.val() || '';
+    const wasHost = isHost();
+    hostUid = newHost;
+    updateRoleBadge();
+    syncHostDisconnectHandler();
+
+    if (!hostUid) {
+      electNewHost(user.uid);
+      return;
+    }
+    if (isHost() && !wasHost) {
+      await hydrateHostFromFirebase();
+    }
+  });
+
+  playersRef.on('value', s => {
+    playersMap = s.val() || {};
+    syncPlayers(playersMap);
+
+    if (isHost() && hostHydrated) {
+      const now = Date.now();
+      for (const obj of dynamicObjects) {
+        if (obj.ownerUid && (!playersMap[obj.ownerUid] || now > obj.ownerUntil)) {
+          obj.ownerUid = null;
+          obj.ownerUntil = 0;
+          publishCrateTransform(obj, null, 0, true);
+        }
+      }
+    }
+
+    if (!hostUid || !playersMap[hostUid]) {
+      electNewHost(hostUid || null);
+    }
+  });
+
+  worldStateRef.on('value', s => {
+    const state = s.val();
+    if (!state) return;
+    applyRemoteWorldState(state);
+  });
+
+  cratesRef.on('value', s => {
+    const data = s.val();
+    if (!data) return;
+    const now = Date.now();
+    for (const obj of dynamicObjects) {
+      const c = data[obj.id];
+      if (!c) continue;
+      const ownerConnected = !!(c.ownerUid && playersMap[c.ownerUid]);
+      const leaseExpired = !ownerConnected || !c.ownerUntil || now > c.ownerUntil;
+      const remoteOwner = leaseExpired ? null : c.ownerUid;
+      obj.ownerUid = remoteOwner;
+      obj.ownerUntil = leaseExpired ? 0 : (c.ownerUntil || 0);
+
+      if (heldObject === obj) continue;
+
+      if (isHost() && hostHydrated && remoteOwner && remoteOwner !== user.uid) {
+        obj.body.setTranslation({ x: Number(c.x) || 0, y: Number(c.y) || 1, z: Number(c.z) || 0 }, true);
+        obj.body.setRotation({ x: Number(c.qx) || 0, y: Number(c.qy) || 0, z: Number(c.qz) || 0, w: Number(c.qw) ?? 1 }, true);
+        obj.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        obj.lastLocalTouch = now;
+        continue;
+      }
+
+      if (!isHost() && remoteOwner !== user.uid) {
+        obj.remoteTarget = {
+          pos: { x: Number(c.x) || 0, y: Number(c.y) || 1, z: Number(c.z) || 0 },
+          quat: { x: Number(c.qx) || 0, y: Number(c.qy) || 0, z: Number(c.qz) || 0, w: Number(c.qw) ?? 1 }
+        };
+      }
+    }
+  });
+
+  caretakerRef.on('value', s => {
+    if (isHost() || !npc) return;
+    const c = s.val();
+    if (!c) return;
+    npc.targetPos = new THREE.Vector3(Number(c.x) || 0, 0, Number(c.z) || 0);
+    npc.yaw = Number(c.yaw) || 0;
+    npc.state = c.state || 'patrol';
+  });
+
+  intentsRef.on('child_added', async snap => {
+    if (!isHost() || !hostHydrated) return;
+    if (processedIntents.has(snap.key)) return;
+    processedIntents.add(snap.key);
+
+    const intent = snap.val();
+    if (!intent || typeof intent.uid !== 'string' || intent.uid !== snap.key.split('_')[0] && false) {
+      // Note: Realtime Database push keys don't embed uid; verify against authenticated session & playersMap below
+    }
+    if (!intent || typeof intent.uid !== 'string' || intent.uid === user.uid) {
+      snap.ref.remove().catch(() => {});
+      return;
+    }
+
+    const now = Date.now();
+    const at = Number(intent.at);
+    if (!Number.isFinite(at) || at > now + INTENT_MAX_FUTURE_MS || now - at > INTENT_MAX_AGE_MS) {
+      snap.ref.remove().catch(() => {});
+      return;
+    }
+
+    const actor = playersMap[intent.uid];
+    if (!actor || actor.hidden) { snap.ref.remove().catch(() => {}); return; }
+
+    const ax = Number(actor.x), ay = Number(actor.y), az = Number(actor.z);
+    if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(az)) {
+      snap.ref.remove().catch(() => {});
+      return;
+    }
+    const actorPos = new THREE.Vector3(ax, ay, az);
+
+    if (intent.type === 'pickupKey') {
+      const k = keysList[intent.keyIndex];
+      if (k && !k.collected && actorPos.distanceTo(k.pos) <= 4.5) {
+        k.collected = true;
+        k.mesh.visible = false;
+        await worldStateRef.transaction(cur => {
+          const next = cur || { switchPressed: false, keys: keysList.map(() => false), doors: {}, basementUnlocked: false, completedBy: null, claimedBy: {} };
+          next.keys = next.keys || keysList.map(() => false);
+          next.keys[intent.keyIndex] = true;
+          next.claimedBy = next.claimedBy || {};
+          next.claimedBy[intent.uid] = true;
+          return next;
+        });
+      }
+    } else if (intent.type === 'basementEnter') {
+      const curSnap = await worldStateRef.get().catch(() => null);
+      const curState = curSnap?.val() || worldStateCache;
+      const hasSharedKey = !!(curState?.keys?.[0] || curState?.claimedBy?.[intent.uid]);
+      if (hasSharedKey && actorPos.distanceTo(basementZone.pos) <= 4.5) {
+        await worldStateRef.transaction(cur => {
+          const next = cur || { switchPressed: false, keys: keysList.map(() => false), doors: {}, basementUnlocked: false, completedBy: null, claimedBy: {} };
+          next.basementUnlocked = true;
+          next.completedBy = next.completedBy || intent.uid;
+          next.doors = { ...(next.doors || {}), basement_door: true };
+          return next;
+        });
+      }
+    }
+    snap.ref.remove().catch(() => {});
+  });
+
+  if (isHost()) {
+    hydrateHostFromFirebase();
+  }
+}
+
+function publishWorldState(force = false) {
+  if (!isHost() || !worldStateRef || !hostHydrated) return;
+  const now = Date.now();
+  if (!force && now - lastWorldSend < 180) return;
+  lastWorldSend = now;
+  const doorMap = {};
+  for (const d of doors) doorMap[d.id] = !!d.open;
+
+  worldStateRef.transaction(cur => {
+    const prev = cur || {};
+    const mergedDoors = { ...(prev.doors || {}), ...(worldStateCache.doors || {}) };
+    for (const [id, isOpen] of Object.entries(doorMap)) {
+      mergedDoors[id] = !!(mergedDoors[id] || isOpen);
+    }
+    return {
+      switchPressed: !!(switchObj?.pressed || prev.switchPressed),
+      keys: keysList.map((k, i) => !!(k.collected || prev.keys?.[i] || worldStateCache.keys?.[i])),
+      doors: mergedDoors,
+      basementUnlocked: !!(basementZone?.unlocked || prev.basementUnlocked || worldStateCache.basementUnlocked),
+      completedBy: prev.completedBy || worldStateCache.completedBy || null,
+      claimedBy: { ...(worldStateCache.claimedBy || {}), ...(prev.claimedBy || {}) }
+    };
+  }).catch(() => {});
+}
+
+function publishCrateTransform(obj, ownerUid, leaseMs = CRATE_LEASE_MS, force = false) {
+  if (!cratesRef || !obj) return;
+  const now = Date.now();
+  if (!force && now - obj.lastPushSend < 90) return;
+  obj.lastPushSend = now;
+  const t = obj.body.translation();
+  const r = obj.body.rotation();
+  cratesRef.child(obj.id).set({
+    x: +t.x.toFixed(2), y: +t.y.toFixed(2), z: +t.z.toFixed(2),
+    qx: +r.x.toFixed(3), qy: +r.y.toFixed(3), qz: +r.z.toFixed(3), qw: +r.w.toFixed(3),
+    ownerUid: ownerUid || null,
+    ownerUntil: ownerUid ? now + leaseMs : 0,
+    updatedAt: now
+  }).catch(() => {});
+}
+
+function publishCrates(force = false) {
+  if (!isHost() || !cratesRef || !hostHydrated) return;
+  const now = Date.now();
+  if (!force && now - lastCrateSend < 120) return;
+  lastCrateSend = now;
+  for (const o of dynamicObjects) {
+    if (o.ownerUid && o.ownerUid !== user.uid && now < o.ownerUntil) continue;
+    publishCrateTransform(o, heldObject === o ? user.uid : null, CRATE_LEASE_MS, true);
+  }
+}
+
+function releaseHeldCrateAuthority(preserveVelocity = false) {
+  if (!heldObject) return;
+  const obj = heldObject;
+  heldObject = null;
+  obj.ownerUid = null;
+  obj.ownerUntil = 0;
+  clearCrateDisconnect();
+  if (!preserveVelocity) {
+    obj.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  }
+  publishCrateTransform(obj, null, 0, true);
+  updateInvUI();
+}
+
+function mat(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: opts.roughness ?? 0.85,
+    metalness: opts.metalness ?? 0.05,
+    emissive: opts.emissive ?? 0x000000,
+    emissiveIntensity: opts.emissiveIntensity ?? 0
+  });
+}
+
+function addStaticBox(x, y, z, sx, sy, sz, color, opts = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat(color, opts));
+  m.position.set(x, y, z);
+  m.castShadow = opts.castShadow ?? true;
+  m.receiveShadow = opts.receiveShadow ?? true;
+  scene.add(m);
+  if (opts.physics !== false) {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2), body);
+    if (opts.obstacle !== false && y + sy / 2 > 1.2) {
+      staticObstacles.push({ minX: x - sx / 2, maxX: x + sx / 2, minZ: z - sz / 2, maxZ: z + sz / 2 });
+    }
+  }
+  return m;
+}
+
+function addDynamicCrate(id, x, y, z, size = 1.25, color = '#d98a3f') {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat(color, { roughness: 0.7 }));
+  m.castShadow = true; m.receiveShadow = true;
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(size + 0.04, 0.14, size + 0.04), mat('#7a4b21'));
+  m.add(trim);
+  scene.add(m);
+
+  const body = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(x, y, z)
+      .setLinearDamping(2.0)
+      .setAngularDamping(2.8)
+  );
+  world.createCollider(RAPIER.ColliderDesc.cuboid(size / 2, size / 2, size / 2).setDensity(1.3).setFriction(0.85), body);
+  const obj = { id, mesh: m, body, size, ownerUid: null, ownerUntil: 0, remoteTarget: null, lastLocalTouch: 0, lastPushSend: 0 };
+  dynamicObjects.push(obj);
+  return obj;
+}
+
+function addSign(x, y, z, w, h, text, bg = '#fff1b8', fg = '#23324b') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  const c = canvas.getContext('2d');
+  c.fillStyle = bg; c.fillRect(0, 0, 512, 128);
+  c.fillStyle = fg; c.font = 'bold 48px Arial'; c.textAlign = 'center';
+  c.fillText(text, 256, 82);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.18), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }));
+  m.position.set(x, y, z);
+  scene.add(m);
+  return m;
+}
+
+function addDoor(id, x, y, z, sx, sy, sz, color, opts = {}) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat(color, { roughness: 0.6 }));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2), body);
+  const door = {
+    id, mesh: m, body,
+    size: { x: sx, y: sy, z: sz },
+    closedPos: new THREE.Vector3(x, y, z),
+    openPos: new THREE.Vector3(x + (opts.openDx || 0), y + (opts.openDy || 3.8), z + (opts.openDz || 0)),
+    open: false,
+    requiresKey: !!opts.requiresKey,
+    requiresSwitch: !!opts.requiresSwitch,
+    label: opts.label || 'Door'
+  };
+  doors.push(door);
+  return door;
+}
+
+function addHidingSpot(id, x, z, label, color = '#2563eb') {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 1.0), mat(color, { roughness: 0.5 }));
+  mesh.position.set(x, 1.15, z);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  scene.add(mesh);
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, 1.15, z));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.65, 1.15, 0.5), body);
+  staticObstacles.push({ minX: x - 0.65, maxX: x + 0.65, minZ: z - 0.5, maxZ: z + 0.5 });
+  hidingSpots.push({ id, mesh, pos: new THREE.Vector3(x, 1.15, z), exitPos: new THREE.Vector3(x, 1.6, z + 1.5), label });
+}
+
+function addClimbLadder(x, z, height = 5.5) {
+  const postMat = mat('#eab308', { roughness: 0.4 });
+  for (const dx of [-0.45, 0.45]) {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, height, 8), postMat);
+    rail.position.set(x + dx, height / 2, z);
+    rail.castShadow = true;
+    scene.add(rail);
+  }
+  for (let y = 0.6; y < height; y += 0.55) {
+    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), postMat);
+    rung.rotation.z = Math.PI / 2;
+    rung.position.set(x, y, z);
+    scene.add(rung);
+  }
+  climbZones.push({ pos: new THREE.Vector3(x, 0, z), radius: 1.55, topY: height });
+}
+
+function buildCharacter(color, isCaretaker = false) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.85, 6, 12), mat(color, { roughness: 0.65 }));
+  body.position.y = 0.95; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), mat(isCaretaker ? '#e2b494' : '#f0c7a4'));
+  head.position.y = 1.78; head.castShadow = true; g.add(head);
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    mat(isCaretaker ? '#334155' : '#3b2b24')
+  );
+  hair.position.y = 1.94; g.add(hair);
+  if (isCaretaker) {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.72), mat('#1e293b'));
+    cap.position.set(0, 2.04, 0.08); g.add(cap);
+    const flashlight = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.35, 8), mat('#facc15', { emissive: 0xfef08a, emissiveIntensity: 0.8 }));
+    flashlight.rotation.x = Math.PI / 2; flashlight.position.set(0.48, 1.15, 0.35); g.add(flashlight);
+  }
+  const eyeMat = mat(isCaretaker ? '#ef4444' : '#17243a');
+  for (const x of [-0.12, 0.12]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+    eye.position.set(x, 1.81, 0.3); g.add(eye);
+  }
+  return g;
+}
+
+function startWorld() {
+  world = new RAPIER.World({ x: 0.0, y: -21.0, z: 0.0 });
+  staticObstacles = [];
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#8ecae6');
+  scene.fog = new THREE.Fog('#8ecae6', 38, 105);
+
+  camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 180);
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  clock = new THREE.Clock();
+  scene.add(new THREE.HemisphereLight('#f0f9ff', '#4d6b47', 1.9));
+  const sun = new THREE.DirectionalLight('#fff3d7', 2.1);
+  sun.position.set(-22, 42, 24);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+  sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+  scene.add(sun);
+
+  addStaticBox(0, -0.5, 0, 120, 1, 120, '#68a357', { castShadow: false, obstacle: false });
+  addStaticBox(0, 0.01, 0, 10, 0.06, 90, '#d8c9a8', { physics: false, castShadow: false });
+  addStaticBox(0, 0.01, 0, 90, 0.06, 10, '#d8c9a8', { physics: false, castShadow: false });
+  addStaticBox(0, 1.5, -45, 92, 3, 1, '#475569');
+  addStaticBox(0, 1.5, 45, 92, 3, 1, '#475569');
+  addStaticBox(-45, 1.5, 0, 1, 3, 92, '#475569');
+  addStaticBox(45, 1.5, 0, 1, 3, 92, '#475569');
+
+  // Main school wing
+  addStaticBox(0, 3, -24, 34, 6, 1, '#e8cfa4');
+  addStaticBox(-17, 3, -15, 1, 6, 19, '#e8cfa4');
+  addStaticBox(17, 3, -15, 1, 6, 19, '#e8cfa4');
+  addStaticBox(-10.5, 3, -6, 13, 6, 1, '#e8cfa4');
+  addStaticBox(10.5, 3, -6, 13, 6, 1, '#e8cfa4');
+  addSign(0, 6.4, -5.4, 8, 1.1, 'MAIN SCHOOL');
+  addStaticBox(-6, 3, -17, 1, 6, 12, '#f5e6ca');
+  addStaticBox(6, 3, -17, 1, 6, 12, '#f5e6ca');
+  addStaticBox(-11.5, 6.2, -15, 12, 0.4, 19, '#cbd5e1', { physics: false });
+  addStaticBox(11.5, 6.2, -15, 12, 0.4, 19, '#cbd5e1', { physics: false });
+  for (let i = 0; i < 2; i++) {
+    addStaticBox(-11.5, 0.55, -12 - i * 4, 2.6, 1.1, 1.2, '#8b5e3c');
+    addStaticBox(11.5, 0.55, -12 - i * 4, 2.6, 1.1, 1.2, '#8b5e3c');
+  }
+
+  // Science lab
+  addStaticBox(-26, 2.5, 10, 12, 5, 1, '#c9b3e8');
+  addStaticBox(-26, 2.5, 22, 12, 5, 1, '#c9b3e8');
+  addStaticBox(-32, 2.5, 16, 1, 5, 13, '#c9b3e8');
+  addSign(-20, 5.4, 16, 6.5, 0.9, 'SCIENCE LAB', '#ede9fe', '#4c1d95');
+
+  // Playground & climbing
+  addStaticBox(0, 0.03, 27, 26, 0.08, 16, '#c66d56', { physics: false, castShadow: false });
+  addStaticBox(0, 0.05, 27, 0.16, 0.09, 15, '#ffffff', { physics: false, castShadow: false });
+  addStaticBox(18, 0.6, 24, 3, 1.2, 3, '#38bdf8');
+  addStaticBox(21, 1.2, 24, 3, 2.4, 3, '#fbbf24');
+  addStaticBox(21, 2.6, 24, 3.6, 0.35, 3.6, '#f97316');
+  addClimbLadder(16.2, 24, 4.8);
+  addClimbLadder(16.2, -15, 6.2);
+  for (let i = -1; i <= 1; i++) addStaticBox(i * 6, 0.45, 18, 2.8, 0.9, 0.9, '#7c4d2b');
+
+  // Hiding lockers & cupboards
+  addHidingSpot('locker_1', -4.2, -4.8, 'Corridor Locker', '#2563eb');
+  addHidingSpot('locker_2', 4.2, -4.8, 'Corridor Locker', '#2563eb');
+  addHidingSpot('cupboard_lab', -22, 11.4, 'Lab Cupboard', '#7c3aed');
+  addHidingSpot('locker_yard', -9, 17.5, 'Yard Locker', '#0284c7');
+
+  // Locked basement
+  addStaticBox(11.5, 0.2, -21.5, 5, 0.4, 4, '#1e293b', { physics: false });
+  addSign(11.5, 4.2, -23.3, 5.2, 0.85, 'BASEMENT', '#991b1b', '#fef2f2');
+  basementZone = { pos: new THREE.Vector3(11.5, 0.5, -21.5), unlocked: false };
+
+  // Doors
+  addDoor('corridor_gate', 0, 2, -6, 7.2, 4, 0.6, '#b45309', { openDy: 3.8, requiresSwitch: true, label: 'Corridor Gate' });
+  addDoor('basement_door', 11.5, 2, -19.5, 3.8, 4, 0.6, '#dc2626', { openDy: 3.8, requiresKey: true, label: 'Basement Door' });
+
+  // Pressure plate floor switch
+  const swMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.22, 24), mat('#ef4444', { emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
+  swMesh.position.set(-8, 0.11, -1.5);
+  swMesh.receiveShadow = true;
+  scene.add(swMesh);
+  switchObj = { mesh: swMesh, pos: new THREE.Vector3(-8, 0.11, -1.5), pressed: false };
+
+  // Basement key
+  const keyGroup = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), mat('#facc15', { emissive: 0xeab308, emissiveIntensity: 0.6, metalness: 0.7 }));
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.65, 0.12), mat('#facc15', { emissive: 0xeab308, emissiveIntensity: 0.6, metalness: 0.7 }));
+  shaft.position.y = -0.45;
+  keyGroup.add(ring, shaft);
+  keyGroup.position.set(-26, 1.2, 16);
+  scene.add(keyGroup);
+  keysList.push({ id: 'basement_key', mesh: keyGroup, collected: false, name: 'Basement Key', pos: new THREE.Vector3(-26, 1.2, 16) });
+
+  // Movable crates
+  addDynamicCrate('crate_0', -5, 1.2, 4, 1.3, '#d98a3f');
+  addDynamicCrate('crate_1', 5, 1.2, 6, 1.3, '#c87d32');
+  addDynamicCrate('crate_2', -12, 1.2, 14, 1.2, '#b86b2b');
+  addDynamicCrate('crate_3', 15, 1.2, 18, 1.15, '#e09f4c');
+
+  // Trees
+  const treeCoords = [[-22,-32],[-8,-36],[12,-35],[28,-30],[32,-8],[34,12],[30,32],[-34,-12],[-36,28],[-14,36]];
+  for (const [tx, tz] of treeCoords) {
+    addStaticBox(tx, 1.3, tz, 0.55, 2.6, 0.55, '#6d4c3d');
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), mat('#3a8752'));
+    crown.position.set(tx, 3.6, tz); crown.castShadow = true; scene.add(crown);
+  }
+
+  // Player body
+  playerBody = world.createRigidBody(
+    RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 1.6, 12).lockRotations().setLinearDamping(4.2)
+  );
+  playerCollider = world.createCollider(
+    RAPIER.ColliderDesc.capsule(0.65, 0.42).setFriction(0.05).setRestitution(0.0),
+    playerBody
+  );
+
+  myAvatar = buildCharacter('#3b82f6', false);
+  scene.add(myAvatar);
+
+  // Shared Caretaker NPC
+  const npcGroup = buildCharacter('#475569', true);
+  scene.add(npcGroup);
+  npc = {
+    group: npcGroup,
+    pos: new THREE.Vector3(0, 0, -14),
+    targetPos: null,
+    yaw: 0,
+    state: 'patrol',
+    waypointIdx: 0,
+    waypoints: [
+      new THREE.Vector3(0, 0, -14),
+      new THREE.Vector3(-12, 0, 2),
+      new THREE.Vector3(-20, 0, 14),
+      new THREE.Vector3(0, 0, 10),
+      new THREE.Vector3(14, 0, 2)
+    ],
+    investigateTarget: null,
+    investigateTimer: 0,
+    stuckTime: 0
+  };
+  npc.group.position.copy(npc.pos);
+
+  camera.position.set(0, 5.5, 21);
+  window.addEventListener('resize', resize);
+  setupControls();
+  animate();
+}
+
+function resetPlayer() {
+  caught = false;
+  hidingSpot = null;
+  releaseHeldCrateAuthority(false);
+  $('hideBanner').classList.add('hidden');
+  $('caughtOverlay').classList.add('hidden');
+  myAvatar.visible = true;
+  playerBody.setTranslation({ x: 0, y: 1.8, z: 12 }, true);
+  playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+  if (isHost() && npc) {
+    npc.pos.set(0, 0, -14);
+    npc.state = 'patrol';
+    npc.waypointIdx = 0;
+    npc.stuckTime = 0;
+  }
+  $('alertBanner').classList.add('hidden');
+  updateInvUI();
+}
+
+function resize() {
+  if (!camera) return;
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+
+function syncPlayers(data) {
+  let count = 0;
+  for (const [id, p] of Object.entries(data)) {
+    count++;
+    if (id === user.uid) continue;
+    if (!remote[id]) {
+      remote[id] = buildCharacter(['#e8795d', '#8b70cf', '#e0aa36', '#38a69a'][count % 4], false);
+      scene.add(remote[id]);
+    }
+    remote[id].visible = !p.hidden;
+    remote[id].position.set(Number(p.x) || 0, Math.max(0, (Number(p.y) || 1.07) - 1.07), Number(p.z) || 0);
+    remote[id].rotation.y = Number(p.yaw) || 0;
+  }
+  for (const id of Object.keys(remote)) {
+    if (!data[id]) { scene.remove(remote[id]); delete remote[id]; }
+  }
+  $('players').textContent = 'Players: ' + count;
+}
+
+function getClimbZone(pPos) {
+  return climbZones.find(z => Math.hypot(pPos.x - z.pos.x, pPos.z - z.pos.z) < z.radius && pPos.y < z.topY + 1.4) || null;
+}
+
+function isGrounded() {
+  if (!world || !playerBody) return false;
+  const pt = playerBody.translation();
+  const ray = new RAPIER.Ray({ x: pt.x, y: pt.y - 0.85, z: pt.z }, { x: 0, y: -1, z: 0 });
+  const hit = world.castRay(ray, 0.45, true, undefined, undefined, playerCollider, playerBody);
+  const v = playerBody.linvel();
+  return !!hit && v.y <= 1.2;
+}
+
+function tryJump() {
+  if (caught || hidingSpot) return;
+  const pt = playerBody.translation();
+  const pPos = new THREE.Vector3(pt.x, pt.y, pt.z);
+  const v = playerBody.linvel();
+  if (getClimbZone(pPos)) {
+    playerBody.setLinvel({ x: v.x * 0.3, y: 4.5, z: v.z * 0.3 }, true);
+    return;
+  }
+  if (isGrounded()) {
+    playerBody.setLinvel({ x: v.x, y: 9.0, z: v.z }, true);
+  }
+}
+
+function tryInteract() {
+  if (caught) return;
+
+  if (hidingSpot) {
+    const exit = hidingSpot.exitPos;
+    hidingSpot = null;
+    myAvatar.visible = true;
+    playerBody.setTranslation({ x: exit.x, y: exit.y, z: exit.z }, true);
+    playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    $('hideBanner').classList.add('hidden');
+    return;
+  }
+
+  const p = playerBody.translation();
+  const pPos = new THREE.Vector3(p.x, p.y, p.z);
+
+  if (heldObject) {
+    const fwdX = Math.sin(myAvatar.rotation.y);
+    const fwdZ = Math.cos(myAvatar.rotation.y);
+    heldObject.body.setLinvel({ x: fwdX * 4.2, y: 1.4, z: fwdZ * 4.2 }, true);
+    releaseHeldCrateAuthority(true);
+    return;
+  }
+
+  // Pick up key
+  for (let i = 0; i < keysList.length; i++) {
+    const k = keysList[i];
+    if (!k.collected && pPos.distanceTo(k.pos) < 3.0) {
+      if (isHost()) {
+        k.collected = true;
+        k.mesh.visible = false;
+        worldStateCache.keys[i] = true;
+        worldStateCache.claimedBy[user.uid] = true;
+        hasKey = true;
+        $('objective').textContent = 'Objective: Unlock the red Basement Door inside the Main School!';
+        publishWorldState(true);
+        updateInvUI();
+      } else {
+        intentsRef?.push({ type: 'pickupKey', keyIndex: i, uid: user.uid, at: Date.now() }).catch(() => {});
+      }
+      return;
+    }
+  }
+
+  // Grab crate
+  let best = null, bestD = 3.2;
+  const now = Date.now();
+  for (const o of dynamicObjects) {
+    const ownerConnected = !!(o.ownerUid && playersMap[o.ownerUid]);
+    const leasedByOther = ownerConnected && o.ownerUid !== user.uid && now < o.ownerUntil;
+    if (leasedByOther) continue;
+    const t = o.body.translation();
+    const d = pPos.distanceTo(new THREE.Vector3(t.x, t.y, t.z));
+    if (d < bestD) { bestD = d; best = o; }
+  }
+  if (best) {
+    heldObject = best;
+    best.ownerUid = user.uid;
+    best.ownerUntil = now + CRATE_LEASE_MS;
+    bindCrateDisconnect(best.id);
+    publishCrateTransform(best, user.uid, CRATE_LEASE_MS, true);
+    updateInvUI();
+    return;
+  }
+
+  // Hide in locker/cupboard
+  const spot = hidingSpots.find(s => pPos.distanceTo(s.pos) < 2.6);
+  if (spot) {
+    hidingSpot = spot;
+    myAvatar.visible = false;
+    playerBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    $('hideBanner').classList.remove('hidden');
+  }
+}
+
+function updateInvUI() {
+  const parts = [];
+  if (hasKey) parts.push('🔑 Basement Key');
+  if (heldObject) parts.push('📦 Crate');
+  $('invText').textContent = parts.length ? parts.join(' + ') : 'Empty';
+}
+
+function setupControls() {
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === ' ') { e.preventDefault(); tryJump(); }
+    if (k === 'e') tryInteract();
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  let drag = false, px = 0, py = 0;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    drag = true; px = e.clientX; py = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!drag) return;
+    yaw -= (e.clientX - px) * 0.006;
+    pitch = Math.max(-0.1, Math.min(0.75, pitch + (e.clientY - py) * 0.0035));
+    px = e.clientX; py = e.clientY;
+  });
+  renderer.domElement.addEventListener('pointerup', () => drag = false);
+  renderer.domElement.addEventListener('pointercancel', () => drag = false);
+
+  const joy = $('joystick'), stick = $('stick');
+  let active = false;
+  function joyMove(e) {
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy), max = 38;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    stick.style.transform = `translate(${dx}px,${dy}px)`;
+    moveX = dx / max; moveZ = dy / max;
+  }
+  joy.addEventListener('pointerdown', e => { active = true; joy.setPointerCapture(e.pointerId); joyMove(e); });
+  joy.addEventListener('pointermove', e => { if (active) joyMove(e); });
+  const end = () => { active = false; moveX = moveZ = 0; stick.style.transform = ''; };
+  joy.addEventListener('pointerup', end);
+  joy.addEventListener('pointercancel', end);
+
+  $('btnJump').addEventListener('pointerdown', e => { e.preventDefault(); tryJump(); });
+  $('btnGrab').addEventListener('pointerdown', e => { e.preventDefault(); tryInteract(); });
+  $('btnRun').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    touchRun = !touchRun;
+    $('btnRun').classList.toggle('active', touchRun);
+  });
+}
+
+function getActiveObstacleBoxes() {
+  const boxes = [...staticObstacles];
+  for (const d of doors) {
+    if (!d.open) {
+      boxes.push({
+        minX: d.closedPos.x - d.size.x / 2,
+        maxX: d.closedPos.x + d.size.x / 2,
+        minZ: d.closedPos.z - d.size.z / 2,
+        maxZ: d.closedPos.z + d.size.z / 2
+      });
+    }
+  }
+  return boxes;
+}
+
+function segmentIntersectsBox2D(ax, az, bx, bz, box) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  const checks = [
+    [-dx, ax - box.minX],
+    [dx, box.maxX - ax],
+    [-dz, az - box.minZ],
+    [dz, box.maxZ - az]
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return false;
+    } else {
+      const r = q / p;
+      if (p < 0) {
+        if (r > t1) return false;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return false;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function hasCaretakerLineOfSight(fromPos, toPos, boxes) {
+  for (const box of boxes) {
+    if (segmentIntersectsBox2D(fromPos.x, fromPos.z, toPos.x, toPos.z, box)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function resolveObstaclePushOut(pos, boxes, radius = 0.82) {
+  let hit = false;
+  for (const ob of boxes) {
+    const cx = THREE.MathUtils.clamp(pos.x, ob.minX, ob.maxX);
+    const cz = THREE.MathUtils.clamp(pos.z, ob.minZ, ob.maxZ);
+    const dx = pos.x - cx;
+    const dz = pos.z - cz;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      hit = true;
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = radius - dist;
+      pos.x += (dx / dist) * overlap;
+      pos.z += (dz / dist) * overlap;
+    }
+  }
+  pos.x = THREE.MathUtils.clamp(pos.x, -43.5, 43.5);
+  pos.z = THREE.MathUtils.clamp(pos.z, -43.5, 43.5);
+  return hit;
+}
+
+function updateNPC(dt, pPos) {
+  if (!npc) return;
+
+  if (isHost() && hostHydrated) {
+    const boxes = getActiveObstacleBoxes();
+    let nearestTarget = null;
+    let nearestDist = Infinity;
+    for (const [uid, p] of Object.entries(playersMap)) {
+      if (!p || p.hidden) continue;
+      const candidate = uid === user.uid
+        ? pPos
+        : new THREE.Vector3(Number(p.x) || 0, Number(p.y) || 1.2, Number(p.z) || 0);
+      const d = npc.pos.distanceTo(candidate);
+      const detectRange = (uid === user.uid && (keys.shift || touchRun)) ? 11.5 : 8.5;
+      if (d < detectRange && d < nearestDist && hasCaretakerLineOfSight(npc.pos, candidate, boxes)) {
+        nearestDist = d;
+        nearestTarget = candidate;
+      }
+    }
+
+    if (nearestTarget) {
+      npc.state = nearestDist < 6.5 ? 'chase' : 'investigate';
+      npc.investigateTarget = nearestTarget.clone();
+      npc.investigateTimer = 3.8;
+    } else if (npc.state !== 'patrol') {
+      npc.investigateTimer -= dt;
+      if (npc.investigateTimer <= 0) npc.state = 'patrol';
+    }
+
+    let goal = npc.waypoints[npc.waypointIdx];
+    let speed = 3.2;
+    if (npc.state === 'investigate' && npc.investigateTarget) {
+      goal = npc.investigateTarget;
+      speed = 4.6;
+    } else if (npc.state === 'chase' && nearestTarget) {
+      goal = nearestTarget;
+      speed = 5.9;
+    } else {
+      npc.state = 'patrol';
+    }
+
+    const dx = goal.x - npc.pos.x;
+    const dz = goal.z - npc.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.6) {
+      const prevX = npc.pos.x, prevZ = npc.pos.z;
+      const dirX = dx / d, dirZ = dz / d;
+      const candidatePos = new THREE.Vector3(prevX + dirX * speed * dt, 0, prevZ + dirZ * speed * dt);
+
+      if (resolveObstaclePushOut(candidatePos, boxes, 0.82)) {
+        const slideA = new THREE.Vector3(prevX - dirZ * speed * dt * 0.85, 0, prevZ + dirX * speed * dt * 0.85);
+        const slideB = new THREE.Vector3(prevX + dirZ * speed * dt * 0.85, 0, prevZ - dirX * speed * dt * 0.85);
+        const hitA = resolveObstaclePushOut(slideA, boxes, 0.82);
+        const hitB = resolveObstaclePushOut(slideB, boxes, 0.82);
+        const distA = slideA.distanceTo(goal) + (hitA ? 3 : 0);
+        const distB = slideB.distanceTo(goal) + (hitB ? 3 : 0);
+        npc.pos.copy(distA <= distB ? slideA : slideB);
+        npc.stuckTime += dt;
+        if (npc.stuckTime > 1.3 && npc.state === 'patrol') {
+          npc.waypointIdx = (npc.waypointIdx + 1) % npc.waypoints.length;
+          npc.stuckTime = 0;
+        }
+      } else {
+        npc.pos.copy(candidatePos);
+        npc.stuckTime = 0;
+      }
+
+      const moveDx = npc.pos.x - prevX;
+      const moveDz = npc.pos.z - prevZ;
+      if (Math.hypot(moveDx, moveDz) > 0.005) {
+        npc.yaw = Math.atan2(moveDx, moveDz);
+      }
+    } else if (npc.state === 'patrol') {
+      npc.waypointIdx = (npc.waypointIdx + 1) % npc.waypoints.length;
+      npc.stuckTime = 0;
+    }
+
+    const now = Date.now();
+    if (now - lastCaretakerSend > 120 && caretakerRef && isHost()) {
+      lastCaretakerSend = now;
+      caretakerRef.set({
+        x: +npc.pos.x.toFixed(2),
+        z: +npc.pos.z.toFixed(2),
+        yaw: +npc.yaw.toFixed(2),
+        state: npc.state
+      }).catch(() => {});
+    }
+  } else if (npc.targetPos) {
+    npc.pos.lerp(npc.targetPos, 0.22);
+    resolveObstaclePushOut(npc.pos, getActiveObstacleBoxes(), 0.82);
+  }
+
+  npc.group.position.set(npc.pos.x, 0, npc.pos.z);
+  npc.group.rotation.y = npc.yaw;
+
+  const alertEl = $('alertBanner');
+  if (npc.state === 'chase' && !hidingSpot) {
+    alertEl.textContent = '🚨 CARETAKER IS CHASING YOU!';
+    alertEl.classList.remove('hidden');
+  } else if (npc.state === 'investigate') {
+    alertEl.textContent = '⚠️ CARETAKER IS INVESTIGATING...';
+    alertEl.classList.remove('hidden');
+  } else {
+    alertEl.classList.add('hidden');
+  }
+
+  if (!caught && !winShown && !hidingSpot && npc.pos.distanceTo(pPos) < 1.55) {
+    caught = true;
+    $('caughtOverlay').classList.remove('hidden');
+  }
+}
+
+function stepPhysicsFixed() {
+  if (!caught && !hidingSpot) {
+    let f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - moveZ;
+    let side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + moveX;
+    const len = Math.hypot(f, side);
+    if (len > 1) { f /= len; side /= len; }
+
+    const speed = (keys.shift || touchRun) ? 10.2 : 6.4;
+    const curV = playerBody.linvel();
+    const pt = playerBody.translation();
+    const ladder = getClimbZone(new THREE.Vector3(pt.x, pt.y, pt.z));
+
+    if (ladder && Math.abs(f) > 0.1) {
+      const climbVy = THREE.MathUtils.clamp(f * 5.2, -5.2, 5.2);
+      const nextY = Math.min(pt.y + climbVy * FIXED_DT, ladder.topY + 1.1);
+      const vx = (-Math.sin(yaw) * f + Math.cos(yaw) * side) * 2.2;
+      const vz = (-Math.cos(yaw) * f - Math.sin(yaw) * side) * 2.2;
+      playerBody.setTranslation({ x: pt.x, y: nextY, z: pt.z }, true);
+      playerBody.setLinvel({ x: vx, y: 0, z: vz }, true);
+      myAvatar.rotation.y = Math.atan2(vx || -Math.sin(yaw), vz || -Math.cos(yaw));
+    } else if (len > 0.05) {
+      const vx = (-Math.sin(yaw) * f + Math.cos(yaw) * side) * speed;
+      const vz = (-Math.cos(yaw) * f - Math.sin(yaw) * side) * speed;
+      playerBody.setLinvel({ x: vx, y: curV.y, z: vz }, true);
+      myAvatar.rotation.y = Math.atan2(vx, vz);
+    } else {
+      playerBody.setLinvel({ x: curV.x * 0.72, y: curV.y, z: curV.z * 0.72 }, true);
+    }
+
+    if (heldObject) {
+      const targetX = pt.x + Math.sin(myAvatar.rotation.y) * 1.75;
+      const targetY = pt.y + 0.35;
+      const targetZ = pt.z + Math.cos(myAvatar.rotation.y) * 1.75;
+      const ht = heldObject.body.translation();
+      heldObject.body.setLinvel({
+        x: THREE.MathUtils.clamp((targetX - ht.x) * 10, -8, 8),
+        y: THREE.MathUtils.clamp((targetY - ht.y) * 10, -6, 6),
+        z: THREE.MathUtils.clamp((targetZ - ht.z) * 10, -8, 8)
+      }, true);
+      heldObject.ownerUntil = Date.now() + CRATE_LEASE_MS;
+      publishCrateTransform(heldObject, user.uid, CRATE_LEASE_MS, false);
+    }
+  }
+
+  if (!isHost()) {
+    for (const o of dynamicObjects) {
+      if (o === heldObject || !o.remoteTarget) continue;
+      const t = o.body.translation();
+      o.body.setLinvel({
+        x: (o.remoteTarget.pos.x - t.x) * 6,
+        y: (o.remoteTarget.pos.y - t.y) * 6,
+        z: (o.remoteTarget.pos.z - t.z) * 6
+      }, true);
+    }
+  }
+
+  world.step();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const frameDt = Math.min(clock.getDelta(), 0.05);
+  accumulator += frameDt;
+  while (accumulator >= FIXED_DT) {
+    stepPhysicsFixed();
+    accumulator -= FIXED_DT;
+  }
+
+  const pt = hidingSpot ? hidingSpot.pos : playerBody.translation();
+  const pPos = new THREE.Vector3(pt.x, pt.y, pt.z);
+  myAvatar.position.set(pt.x, Math.max(0, pt.y - 1.07), pt.z);
+
+  for (const o of dynamicObjects) {
+    const t = o.body.translation();
+    const r = o.body.rotation();
+    o.mesh.position.set(t.x, t.y, t.z);
+    o.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+  }
+
+  const tNow = performance.now() * 0.002;
+  for (const k of keysList) {
+    if (!k.collected) {
+      k.mesh.rotation.y = tNow;
+      k.mesh.position.y = 1.2 + Math.sin(tNow * 2) * 0.15;
+    }
+  }
+
+  if (isHost() && hostHydrated) {
+    let pressed = false;
+    for (const [uid, p] of Object.entries(playersMap)) {
+      if (!p || p.hidden) continue;
+      const pos = uid === user.uid ? pPos : new THREE.Vector3(Number(p.x) || 0, Number(p.y) || 1.2, Number(p.z) || 0);
+      if (pos.distanceTo(switchObj.pos) < 1.8) { pressed = true; break; }
+    }
+    if (!pressed) {
+      for (const o of dynamicObjects) {
+        const ot = o.body.translation();
+        if (Math.hypot(ot.x - switchObj.pos.x, ot.z - switchObj.pos.z) < 1.85 && ot.y < 1.5) {
+          pressed = true; break;
+        }
+      }
+    }
+    const prevPressed = switchObj.pressed;
+    switchObj.pressed = pressed;
+
+    const anyKeyCollected = keysList.some(k => k.collected) || !!worldStateCache.keys?.[0];
+    let anyPlayerNearBasementWithKey = false;
+    if (anyKeyCollected) {
+      const basementDoor = doors.find(d => d.id === 'basement_door');
+      const checkPos = basementDoor ? basementDoor.closedPos : basementZone.pos;
+      for (const [uid, p] of Object.entries(playersMap)) {
+        if (!p || p.hidden) continue;
+        const pos = uid === user.uid ? pPos : new THREE.Vector3(Number(p.x) || 0, Number(p.y) || 1.2, Number(p.z) || 0);
+        if (pos.distanceTo(checkPos) < 4.8) { anyPlayerNearBasementWithKey = true; break; }
+      }
+    }
+
+    let doorChanged = false;
+    for (const d of doors) {
+      const prevOpen = d.open;
+      if (d.requiresSwitch && switchObj.pressed) d.open = true;
+      if (d.requiresKey && anyPlayerNearBasementWithKey) d.open = true;
+      if (prevOpen !== d.open) doorChanged = true;
+    }
+    if (prevPressed !== pressed || doorChanged) publishWorldState(true);
+  }
+
+  switchObj.mesh.material.color.set(switchObj.pressed ? '#22c55e' : '#ef4444');
+  switchObj.mesh.position.y = switchObj.pressed ? 0.04 : 0.11;
+
+  for (const d of doors) {
+    const target = d.open ? d.openPos : d.closedPos;
+    d.mesh.position.lerp(target, 0.1);
+    d.body.setNextKinematicTranslation({ x: d.mesh.position.x, y: d.mesh.position.y, z: d.mesh.position.z });
+  }
+
+  const hasSharedKey = !!(worldStateCache.keys[0] || hasKey);
+  if (!worldStateCache.basementUnlocked && hasSharedKey && !hidingSpot && pPos.distanceTo(basementZone.pos) < 2.8) {
+    if (isHost() && hostHydrated) {
+      basementZone.unlocked = true;
+      worldStateCache.basementUnlocked = true;
+      worldStateCache.completedBy = worldStateCache.completedBy || user.uid;
+      publishWorldState(true);
+    } else {
+      const now = Date.now();
+      if (now - lastBasementIntentSend > 1500) {
+        lastBasementIntentSend = now;
+        intentsRef?.push({ type: 'basementEnter', uid: user.uid, at: now }).catch(() => {});
+      }
+    }
+  }
+
+  let promptMsg = '';
+  if (hidingSpot) promptMsg = `Press E / GRAB to exit ${hidingSpot.label}`;
+  else if (heldObject) promptMsg = 'Press E / GRAB to drop/toss crate';
+  else {
+    const nearKey = keysList.find(k => !k.collected && pPos.distanceTo(k.pos) < 3.0);
+    const nearSpot = hidingSpots.find(s => pPos.distanceTo(s.pos) < 2.6);
+    const nearCrate = dynamicObjects.find(o => {
+      const t = o.body.translation();
+      return pPos.distanceTo(new THREE.Vector3(t.x, t.y, t.z)) < 3.2;
+    });
+    if (nearKey) promptMsg = 'Press E / GRAB to take Basement Key';
+    else if (nearCrate) promptMsg = 'Press E / GRAB to carry crate';
+    else if (nearSpot) promptMsg = `Press E / GRAB to hide in ${nearSpot.label}`;
+    else if (getClimbZone(pPos)) promptMsg = 'Hold W / S to climb ladder';
+  }
+  if (promptMsg) { $('prompt').textContent = promptMsg; $('prompt').classList.remove('hidden'); }
+  else $('prompt').classList.add('hidden');
+
+  updateNPC(frameDt, pPos);
+
+  const target = new THREE.Vector3(pt.x, pt.y + 0.9, pt.z);
+  const offset = new THREE.Vector3(Math.sin(yaw) * 9.5, 4.2 + pitch * 4, Math.cos(yaw) * 9.5);
+  camera.position.lerp(target.clone().add(offset), 0.14);
+  camera.lookAt(target);
+
+  const now = Date.now();
+  if (now - lastPlayerSend > 120 && roomRef && user && !leavingRoom) {
+    lastPlayerSend = now;
+    roomRef.child('players/' + user.uid).update({
+      x: +pt.x.toFixed(2),
+      y: +pt.y.toFixed(2),
+      z: +pt.z.toFixed(2),
+      yaw: +myAvatar.rotation.y.toFixed(2),
+      hidden: !!hidingSpot
+    }).catch(() => {});
+  }
+  if (isHost() && hostHydrated) publishCrates(false);
+
+  renderer.render(scene, camera);
+}
 </script>
-</body></html>
+</body>
+</html>
