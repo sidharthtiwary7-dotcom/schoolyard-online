@@ -6,7 +6,9 @@
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#21184a;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
 button,input{font:inherit;border-radius:10px;padding:11px 14px;border:0}button{background:#ffd23f;color:#21184a;font-weight:bold;cursor:pointer}
-input{width:100%;margin:5px 0;color:#21184a}
+input,select{width:100%;margin:5px 0;color:#21184a;font:inherit;padding:10px;border-radius:10px}
+#board{position:fixed;z-index:2;right:10px;top:110px;background:#000a;padding:10px;border-radius:10px;white-space:pre;pointer-events:none;font-size:13px}
+#jump{position:fixed;z-index:2;right:20px;bottom:40px;width:86px;height:86px;border-radius:50%;touch-action:none}
 #menu{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);background:#3b2d7a;padding:22px;border-radius:18px}
 h1{margin:0 0 6px;font-size:38px}#hud{position:fixed;z-index:2;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #hud span{background:#000a;padding:9px 12px;border-radius:10px}
@@ -20,13 +22,15 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
   <h1>Neon Tag</h1>
   <p>If you’re pink, you’re “it”. Touch someone to pass it on.</p>
   <input id="name" maxlength="16" placeholder="Your nickname">
+  <select id="map"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select>
+  <select id="length"><option value="120">Match: 2 minutes</option><option value="180">Match: 3 minutes</option><option value="300">Match: 5 minutes</option></select>
   <button id="create">Create room</button>
   <input id="code" maxlength="6" placeholder="Room code">
   <button id="join">Join room</button>
-  <p id="msg">Move with WASD, arrows or the joystick. Drag to turn.</p>
+  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. The least time as “it” wins.</p>
 </div>
-<div id="hud" class="hide"><span id="room"></span><span id="state"></span><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
-<div id="joy" class="off"></div>
+<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
+<div id="joy" class="off"></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -44,6 +48,13 @@ firebase.initializeApp({
 const $=id=>document.getElementById(id);
 let db,uid,room,players={},it=null,offset=0,yaw=0,busy=false,lastSend=0;
 const meshes={},keys={},stick={x:0,y:0};
+let match=null,score=0,seen=0,vy=0,wantJump=false;
+// Each block: x, z, width, depth, height. Up to 2 high can be jumped onto.
+const MAPS=[
+  [[-12,-12,6,6,2],[12,-12,6,6,2],[-12,12,6,6,2],[12,12,6,6,2],[0,0,8,8,1.5],[0,-18,10,2,1],[-20,0,2,10,1],[20,0,2,10,1]],
+  [[-8,0,6,6,1.5],[-14,0,6,6,3],[-20,0,6,6,4.5],[8,0,6,6,1.5],[14,0,6,6,3],[20,0,6,6,4.5],[0,-14,14,4,2],[0,10,14,2,1]],
+  [[-15,-10,20,2,4],[15,-10,20,2,4],[0,0,24,2,4],[-15,10,20,2,4],[15,10,20,2,4],[-18,0,2,6,1.5],[18,0,2,6,1.5],[0,-20,2,10,1.5]]
+];
 
 async function enter(create){
   const name=$('name').value.trim();
@@ -55,16 +66,19 @@ async function enter(create){
     const code=create?Math.random().toString(36).slice(2,8).toUpperCase():$('code').value.trim().toUpperCase();
     if(code.length!==6)throw Error('Enter the 6-character room code.');
     room=db.ref('rooms/'+code);
-    const me={name,x:Math.random()*20-10,z:20};
-    if(create)await room.set({game:'tag',it:{id:uid,at:0},players:{[uid]:me}});
+    const me={name,x:Math.random()*20-10,y:0,z:22,score:0};
+    let map=+$('map').value;
+    if(create)await room.set({game:'tag',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
     else{
       const s=await room.get();
       if(s.child('game').val()!=='tag')throw Error('No tag room with that code.');
       if(s.child('players').numChildren()>=8)throw Error('Room is full (8 players).');
+      map=s.child('map').val()||0;
       await room.child('players/'+uid).set(me);
     }
     await room.child('players/'+uid).onDisconnect().remove();
-    start(me);
+    start(me,MAPS[map],(await room.child('length').get()).val()||180);
+    $('board').classList.remove('hide');$('jump').classList.remove('hide');
     $('menu').classList.add('hide');$('hud').classList.remove('hide');$('joy').classList.remove('off');
     $('room').textContent='Room '+code;
   }catch(e){$('msg').textContent=e.message;busy=false}
@@ -82,29 +96,34 @@ function avatar(name){
   return g;
 }
 
-function start(me){
+function start(me,blocks,length){
   const scene=new THREE.Scene();scene.background=new THREE.Color('#21184a');
   const camera=new THREE.PerspectiveCamera(65,1,.1,200);
   const renderer=new THREE.WebGLRenderer({antialias:true});document.body.appendChild(renderer.domElement);
   const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
   addEventListener('resize',resize);resize();
   scene.add(new THREE.HemisphereLight('#fff','#446',2.5),new THREE.GridHelper(60,30,'#35e0d0','#35e0d0'));
-  const blocks=[[-12,-12],[12,-12],[-12,12],[12,12],[0,0]];
-  for(const [x,z] of blocks){const b=new THREE.Mesh(new THREE.BoxGeometry(6,3,6),new THREE.MeshLambertMaterial({color:'#7c5cff'}));b.position.set(x,1.5,z);scene.add(b)}
+  for(const [x,z,w,d,h] of blocks){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:h>2?'#5a3fd1':h>1?'#7c5cff':'#ffd23f'}));m.position.set(x,h/2,z);scene.add(m)}
   const self=avatar(me.name);self.position.set(me.x,0,me.z);scene.add(self);
 
   db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
   room.child('it').on('value',s=>it=s.val());
+  room.child('match').on('value',s=>{match=s.val();if(match&&match.start!==seen){seen=match.start;score=0}});
+  $('go').onclick=()=>{
+    const ids=Object.keys(players),start=Date.now()+offset;
+    room.update({match:{start},it:{id:ids[Math.floor(Math.random()*ids.length)],at:start}});
+  };
+  $('jump').onpointerdown=()=>wantJump=true;
   room.child('players').on('value',s=>{
     players=s.val()||{};
     for(const id in players)if(id!==uid){
       if(!meshes[id]){meshes[id]=avatar(players[id].name);scene.add(meshes[id])}
-      meshes[id].position.set(players[id].x,0,players[id].z);
+      meshes[id].position.set(players[id].x,players[id].y||0,players[id].z);
     }
     for(const id in meshes)if(!players[id]){scene.remove(meshes[id]);delete meshes[id]}
   });
 
-  addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+  addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();wantJump=true}});addEventListener('keyup',e=>keys[e.code]=false);
   let px=null;const el=renderer.domElement;
   el.onpointerdown=e=>{px=e.clientX;el.setPointerCapture(e.pointerId)};
   el.onpointermove=e=>{if(px!==null){yaw-=(e.clientX-px)*.006;px=e.clientX}};
@@ -116,10 +135,13 @@ function start(me){
   joy.onpointerup=joy.onpointercancel=()=>stick.x=stick.y=0;
 
   const clock=new THREE.Clock();
-  const free=(x,z)=>Math.abs(x)<29&&Math.abs(z)<29&&!blocks.some(([a,b])=>Math.abs(x-a)<3.6&&Math.abs(z-b)<3.6);
+  const over=(x,z)=>blocks.filter(([a,c,w,d])=>Math.abs(x-a)<w/2+.5&&Math.abs(z-c)<d/2+.5);
+  const free=(x,z)=>Math.abs(x)<29&&Math.abs(z)<29&&over(x,z).every(k=>self.position.y>=k[4]-.05);
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.05),now=Date.now()+offset;
-    const amIt=it?.id===uid,frozen=amIt&&now-it.at<3000;
+    const left=match?Math.ceil((match.start+length*1000-now)/1000):0,running=left>0;
+    const amIt=running&&it?.id===uid,frozen=amIt&&now-it.at<3000;
+    if(amIt&&!frozen)score+=dt;
     let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;
     let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;
     const len=Math.max(1,Math.hypot(f,s)),v=frozen?0:dt*(amIt?11:10)/len;
@@ -127,18 +149,26 @@ function start(me){
     const z=self.position.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
     if(free(x,self.position.z))self.position.x=x;
     if(free(self.position.x,z))self.position.z=z;
+    const floor=Math.max(0,...over(self.position.x,self.position.z).filter(k=>self.position.y>=k[4]-.05).map(k=>k[4]));
+    if(wantJump&&self.position.y<=floor+.01&&!frozen)vy=12;
+    wantJump=false;vy-=30*dt;self.position.y+=vy*dt;
+    if(self.position.y<=floor){self.position.y=floor;vy=0}
     self.body.material.color.set(amIt?'#ff3d8b':'#35e0d0');
     for(const id in meshes){
-      meshes[id].body.material.color.set(it?.id===id?'#ff3d8b':'#35e0d0');
+      meshes[id].body.material.color.set(running&&it?.id===id?'#ff3d8b':'#35e0d0');
       if(amIt&&!frozen&&self.position.distanceTo(meshes[id].position)<1.5)
         room.child('it').transaction(c=>c&&c.id===uid?{id,at:firebase.database.ServerValue.TIMESTAMP}:undefined);
     }
     // If "it" left the room, one remaining player takes over
     if(it&&players[uid]&&!players[it.id]&&Object.keys(players).sort()[0]===uid){it={id:uid,at:now};room.child('it').set(it)}
-    $('state').textContent=frozen?'You’re it. Wait '+Math.ceil((3000-now+it.at)/1000):amIt?'You’re it. Catch someone!':(players[it?.id]?.name||'Someone')+' is it. Run!';
-    camera.position.set(self.position.x+Math.sin(yaw)*11,9,self.position.z+Math.cos(yaw)*11);
-    camera.lookAt(self.position.x,1,self.position.z);
-    if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
+    const ranked=Object.entries(players).map(([id,p])=>({name:p.name,t:id===uid?score:p.score||0})).sort((a,b)=>a.t-b.t);
+    $('state').textContent=!match?'Practice. Waiting to start.':!running?(ranked[0]?.name||'')+' wins!':frozen?'You’re it. Wait '+Math.ceil((3000-now+it.at)/1000):amIt?'You’re it. Catch someone!':(players[it?.id]?.name||'Someone')+' is it. Run!';
+    $('timer').textContent=running?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
+    $('board').textContent='Time as it\n'+ranked.map(p=>p.name+'  '+Math.floor(p.t)+'s').join('\n');
+    $('go').classList.toggle('hide',running||Object.keys(players).sort()[0]!==uid||ranked.length<2);
+    camera.position.set(self.position.x+Math.sin(yaw)*11,self.position.y+9,self.position.z+Math.cos(yaw)*11);
+    camera.lookAt(self.position.x,self.position.y+1,self.position.z);
+    if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({score:+score.toFixed(1),y:+self.position.y.toFixed(2),x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
     renderer.render(scene,camera);
   });
 }
