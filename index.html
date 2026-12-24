@@ -145,6 +145,10 @@ function start(me){
 
 // Voice chat: audio goes directly between players (WebRTC); Firebase only introduces them
 let mic;const peers={};
+function show(){
+  const states=Object.values(peers).map(p=>p.connectionState);
+  $('voice').textContent=states.length?'Voice: '+states.join(', '):'Voice on, no one else yet';
+}
 const send=(to,data)=>room.child('signals/'+to).push({from:uid,data:JSON.stringify(data)});
 function peer(id){
   if(peers[id])return peers[id];
@@ -153,7 +157,8 @@ function peer(id){
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   pc.onicecandidate=e=>e.candidate&&send(id,{ice:e.candidate});
   pc.ontrack=e=>{pc.audio.srcObject=e.streams[0];pc.audio.play().catch(()=>{})};
-  return peers[id]=pc;
+  pc.onconnectionstatechange=show;
+  peers[id]=pc;show();return pc;
 }
 async function receive(from,d){
   const pc=peer(from);
@@ -173,11 +178,11 @@ $('voice').onclick=async()=>{
     await inbox.remove();await inbox.onDisconnect().remove();
     let queue=Promise.resolve();
     inbox.on('child_added',s=>{const m=s.val();s.ref.remove();queue=queue.then(()=>receive(m.from,JSON.parse(m.data))).catch(console.warn)});
-    list.on('child_removed',s=>{peers[s.key]?.close();delete peers[s.key]});
+    list.on('child_removed',s=>{peers[s.key]?.close();delete peers[s.key];show()});
     const others=(await list.get()).val()||{};
     await list.child(uid).onDisconnect().remove();await list.child(uid).set(true);
     for(const id in others)if(id!==uid){const pc=peer(id);await pc.setLocalDescription();send(id,{sdp:pc.localDescription})}
-    $('voice').textContent='Voice is on';$('mute').classList.remove('hide');
+    show();$('mute').classList.remove('hide');
   }catch(e){$('voice').textContent='Voice error: '+e.name+' '+e.message+' (tap to retry)';$('voice').disabled=false}
 };
 // Phones may block sound until the screen is touched
