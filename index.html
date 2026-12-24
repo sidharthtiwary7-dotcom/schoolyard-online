@@ -165,8 +165,9 @@ async function receive(from,d){
   else pc.waiting.push(d.ice);
 }
 $('voice').onclick=async()=>{
-  $('voice').disabled=true;
+  $('voice').disabled=true;$('voice').textContent='Allow the microphone…';
   try{
+    if(!navigator.mediaDevices)throw Error('Open the https link in Chrome or Safari');
     mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
     const inbox=room.child('signals/'+uid),list=room.child('voice');
     await inbox.remove();await inbox.onDisconnect().remove();
@@ -177,8 +178,10 @@ $('voice').onclick=async()=>{
     await list.child(uid).onDisconnect().remove();await list.child(uid).set(true);
     for(const id in others)if(id!==uid){const pc=peer(id);await pc.setLocalDescription();send(id,{sdp:pc.localDescription})}
     $('voice').textContent='Voice is on';$('mute').classList.remove('hide');
-  }catch(e){$('voice').textContent='Mic blocked or voice failed';$('voice').disabled=false}
+  }catch(e){$('voice').textContent='Voice error: '+e.name+' '+e.message+' (tap to retry)';$('voice').disabled=false}
 };
+// Phones may block sound until the screen is touched
+addEventListener('pointerdown',()=>Object.values(peers).forEach(p=>p.audio.play().catch(()=>{})));
 $('mute').onclick=()=>{const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute mic':'Unmute mic'};
 </script>
 </body>
