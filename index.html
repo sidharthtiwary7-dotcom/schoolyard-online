@@ -8,6 +8,8 @@
 button,input{font:inherit;border-radius:10px;padding:11px 14px;border:0}button{background:#ffd23f;color:#21184a;font-weight:bold;cursor:pointer}
 input,select{width:100%;margin:5px 0;color:#21184a;font:inherit;padding:10px;border-radius:10px}
 #board{position:fixed;z-index:2;right:10px;top:110px;background:#000a;padding:10px;border-radius:10px;white-space:pre;pointer-events:none;font-size:13px}
+#end{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);max-height:90vh;overflow:auto;background:#3b2d7a;padding:20px;border-radius:18px;text-align:center}
+#final{white-space:pre;line-height:1.8}
 #jump{position:fixed;z-index:2;right:20px;bottom:40px;width:86px;height:86px;border-radius:50%;touch-action:none}
 #menu{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);background:#3b2d7a;padding:22px;border-radius:18px}
 h1{margin:0 0 6px;font-size:38px}#hud{position:fixed;z-index:2;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -29,8 +31,9 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
   <button id="join">Join room</button>
   <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. The least time as “it” wins.</p>
 </div>
-<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
-<div id="joy" class="off"></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
+<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
+<div id="joy" class="off"></div>
+<div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -63,6 +66,16 @@ function playMusic(){
   const beep=(f,type,vol,len)=>{const o=tune.createOscillator(),g=tune.createGain(),t=tune.currentTime;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(tune.destination);o.start(t);o.stop(t+len)};
   setInterval(()=>{if(!musicOn)return;beep(notes[n%24],'triangle',.05,.2);if(n%6===0)beep(notes[n%24]/4,'sine',.1,.8);n++},200);
 }
+$('exit').onclick=async()=>{
+  await Promise.all([room.child('players/'+uid).remove(),room.child('voice/'+uid).remove()]).catch(()=>{});
+  location.reload();
+};
+$('full').onclick=()=>{
+  const d=document,e=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);
+  else if(e.requestFullscreen||e.webkitRequestFullscreen)(e.requestFullscreen||e.webkitRequestFullscreen).call(e);
+  else $('full').textContent='Not supported here';
+};
 $('music').onclick=()=>{musicOn=!musicOn;$('music').textContent=musicOn?'Music off':'Music on'};
 async function enter(create){
   playMusic();
@@ -133,7 +146,14 @@ function start(me,blocks,length){
   const renderer=new THREE.WebGLRenderer({antialias:true});document.body.appendChild(renderer.domElement);
   const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
   addEventListener('resize',resize);resize();
-  scene.add(new THREE.HemisphereLight('#fff','#446',2.5),new THREE.GridHelper(60,30,'#35e0d0','#35e0d0'));
+  scene.add(new THREE.HemisphereLight('#fff','#446',2.5));
+  // Smooth meadow floor with soft patches, no grid lines
+  const turf=document.createElement('canvas');turf.width=turf.height=512;
+  const t2=turf.getContext('2d');t2.fillStyle='#247a68';t2.fillRect(0,0,512,512);
+  for(let i=0;i<350;i++){const x=Math.random()*512,y=Math.random()*512,q=8+Math.random()*36,glow=t2.createRadialGradient(x,y,0,x,y,q);
+    glow.addColorStop(0,i%2?'#39a67a66':'#17575f66');glow.addColorStop(1,'#247a6800');t2.fillStyle=glow;t2.fillRect(x-q,y-q,q*2,q*2)}
+  const lawn=new THREE.Mesh(new THREE.PlaneGeometry(62,62),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(turf)}));
+  lawn.rotation.x=-Math.PI/2;scene.add(lawn);
   for(const [x,z,w,d,h] of blocks){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:h>2?'#5a3fd1':h>1?'#7c5cff':'#ffd23f'}));m.position.set(x,h/2,z);scene.add(m);
     m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:'#7ffcff'})))}
   const self=avatar(me.name);self.position.set(me.x,0,me.z);scene.add(self);
@@ -146,6 +166,11 @@ function start(me,blocks,length){
     room.update({match:{start},it:{id:ids[Math.floor(Math.random()*ids.length)],at:start}});
   };
   $('jump').onpointerdown=()=>wantJump=true;
+  let closed=0;
+  $('again').onclick=()=>{
+    closed=match.start;
+    if(Object.keys(players).sort()[0]===uid&&Object.keys(players).length>1)$('go').onclick();
+  };
   room.child('players').on('value',s=>{
     players=s.val()||{};
     for(const id in players)if(id!==uid){
@@ -215,6 +240,12 @@ function start(me,blocks,length){
     if(it&&players[uid]&&!players[it.id]&&Object.keys(players).sort()[0]===uid){it={id:uid,at:now};room.child('it').set(it)}
     const ranked=Object.entries(players).map(([id,p])=>({name:p.name,t:id===uid?score:p.score||0})).sort((a,b)=>a.t-b.t);
     $('state').textContent=!match?'Practice. Waiting to start.':!running?(ranked[0]?.name||'')+' wins!':frozen?'You’re it. Wait '+Math.ceil((3000-now+it.at)/1000):amIt?'You’re it. Catch someone!':(players[it?.id]?.name||'Someone')+' is it. Run!';
+    const over_=match&&!running;
+    $('end').classList.toggle('hide',!over_||closed===match?.start);
+    if(over_){
+      $('winner').textContent=(ranked[0]?.name||'')+' wins!';
+      $('final').textContent=ranked.map((p,i)=>(i+1)+'. '+p.name+'  '+Math.floor(p.t)+'s as it').join('\n');
+    }
     $('timer').textContent=running?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
     $('board').textContent='Time as it\n'+ranked.map(p=>p.name+'  '+Math.floor(p.t)+'s').join('\n');
     $('go').classList.toggle('hide',running||Object.keys(players).sort()[0]!==uid||ranked.length<2);
