@@ -2,13 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Midnight Cats</title>
+<title>Neon Tag</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#21184a;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
 button,input{font:inherit;border-radius:10px;padding:11px 14px;border:0}button{background:#ffd23f;color:#21184a;font-weight:bold;cursor:pointer}
 input,select{width:100%;margin:5px 0;color:#21184a;font:inherit;padding:10px;border-radius:10px}
 #board{position:fixed;z-index:2;right:10px;top:110px;background:#000a;padding:10px;border-radius:10px;white-space:pre;pointer-events:none;font-size:13px}
-#vote{position:fixed;z-index:4;left:50%;bottom:20px;transform:translateX(-50%);width:min(340px,92vw);max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:#3b2d7a;padding:14px;border-radius:16px}
 #end{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);max-height:90vh;overflow:auto;background:#3b2d7a;padding:20px;border-radius:18px;text-align:center}
 #final{white-space:pre;line-height:1.8}
 #jump{position:fixed;z-index:2;right:20px;bottom:40px;width:86px;height:86px;border-radius:50%;touch-action:none}
@@ -22,19 +21,18 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
 </head>
 <body>
 <div id="menu">
-  <h1>Midnight Cats</h1>
-  <p>One cat is secretly the Trickster. Do your chores, find sleepers, talk and vote. 3 to 8 players.</p>
+  <h1>Neon Tag</h1>
+  <p>If you’re pink, you’re “it”. Touch someone to pass it on.</p>
   <input id="name" maxlength="16" placeholder="Your nickname">
   <select id="map"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select>
-  <select id="length" class="hide"><option value="120">Match: 2 minutes</option><option value="180">Match: 3 minutes</option><option value="300">Match: 5 minutes</option></select>
+  <select id="length"><option value="120">Match: 2 minutes</option><option value="180">Match: 3 minutes</option><option value="300">Match: 5 minutes</option></select>
   <button id="create">Create room</button>
   <input id="code" maxlength="6" placeholder="Room code">
   <button id="join">Join room</button>
-  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. You only hear cats who are near you, except in meetings.</p>
+  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. The least time as “it” wins.</p>
 </div>
-<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music on</button><button id="full">Full screen</button><button id="go" class="hide">Start game</button><button id="act" class="hide">Put to sleep</button><button id="meet" class="hide">Call meeting</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
+<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
 <div id="joy" class="off"></div>
-<div id="vote" class="hide"></div>
 <div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -61,7 +59,7 @@ const MAPS=[
   [[-15,-10,20,2,4],[15,-10,20,2,4],[0,0,24,2,4],[-15,10,20,2,4],[15,10,20,2,4],[-18,0,2,6,1.5],[18,0,2,6,1.5],[0,-20,2,10,1.5]]
 ];
 
-let tune,musicOn=false;
+let tune,musicOn=true;
 function playMusic(){
   if(tune)return;tune=new AudioContext();let n=0;
   const notes=[262,330,392,523,392,330,294,370,440,587,440,370,220,262,330,440,330,262,247,294,392,494,392,294];
@@ -92,10 +90,10 @@ async function enter(create){
     room=db.ref('rooms/'+code);
     const me={name,x:Math.random()*20-10,y:0,z:22,score:0};
     let map=+$('map').value;
-    if(create)await room.set({game:'midnight',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
+    if(create)await room.set({game:'tag',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
     else{
       const s=await room.get();
-      if(s.child('game').val()!=='midnight')throw Error('No game room with that code.');
+      if(s.child('game').val()!=='tag')throw Error('No tag room with that code.');
       if(s.child('players').numChildren()>=8)throw Error('Room is full (8 players).');
       map=s.child('map').val()||0;
       await room.child('players/'+uid).set(me);
@@ -161,22 +159,18 @@ function start(me,blocks,length){
   const self=avatar(me.name);self.position.set(me.x,0,me.z);scene.add(self);
 
   db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
-  let g=null,round=0,closed=0,mine=new Set(),work=0,napAt=0,rang=false,shown=0;
-  const ids=()=>g?g.ids.filter(i=>players[i]):[];
-  const host=()=>Object.keys(players).sort()[0]===uid;
-  const begin=()=>{
-    const all=Object.keys(players);if(all.length<3)return;
-    const u={g:{id:Date.now(),phase:'play',ids:all,bad:all[Math.floor(Math.random()*all.length)]}};
-    for(const i of all)for(const k of ['out','gone','done','vote'])u['players/'+i+'/'+k]=null;
-    room.update(u);
+  room.child('it').on('value',s=>it=s.val());
+  room.child('match').on('value',s=>{match=s.val();if(match&&match.start!==seen){seen=match.start;score=0}});
+  $('go').onclick=()=>{
+    const ids=Object.keys(players),start=Date.now()+offset;
+    room.update({match:{start},it:{id:ids[Math.floor(Math.random()*ids.length)],at:start}});
   };
-  room.child('g').on('value',v=>{
-    g=v.val();
-    if(g&&g.id!==round){round=g.id;mine=new Set();work=0;rang=false;napAt=Date.now()+15000;self.position.set(Math.random()*8-4,0,22)}
-  });
-  $('go').onclick=begin;
-  $('again').onclick=()=>{closed=round;if(host())begin()};
   $('jump').onpointerdown=()=>wantJump=true;
+  let closed=0;
+  $('again').onclick=()=>{
+    closed=match.start;
+    if(Object.keys(players).sort()[0]===uid&&Object.keys(players).length>1)$('go').onclick();
+  };
   room.child('players').on('value',s=>{
     players=s.val()||{};
     for(const id in players)if(id!==uid){
@@ -202,114 +196,62 @@ function start(me,blocks,length){
   const clock=new THREE.Clock();
   const over=(x,z)=>blocks.filter(([a,c,w,d])=>Math.abs(x-a)<w/2+.5&&Math.abs(z-c)<d/2+.5);
   const free=(x,z)=>Math.abs(x)<29&&Math.abs(z)<29&&over(x,z).every(k=>self.position.y>=k[4]-.05);
-  // Chore stations (yellow) and the meeting bell (pink)
-  const spots=[[-24,-24],[24,-24],[-24,22],[24,22],[0,-26]];
-  const rings=spots.map(([a,c])=>add(new THREE.TorusGeometry(1.3,.18,8,24),'#ffd23f',a,.3,c));
-  rings.forEach(m=>m.rotation.x=Math.PI/2);
-  add(new THREE.ConeGeometry(.9,1.4,12),'#ff3d8b',0,1,26);
-  const COLORS=['#ff5d5d','#4da6ff','#4dff6a','#ffd23f','#c77dff','#ff9f43','#f5f5f5','#35e0d0'];
-  const near=(a,c)=>Math.hypot(self.position.x-a,self.position.z-c);
-  const call=()=>{
-    rang=true;const u={'g/phase':'meet','g/t':Date.now()+offset};
-    for(const i of ids())u['players/'+i+'/vote']=null;
-    room.update(u);
-  };
-  $('meet').onclick=call;
-  let target=null;
-  $('act').onclick=()=>{if(target){room.child('players/'+target+'/out').set(true);napAt=Date.now()+25000}};
+  // A power-up appears every 10 seconds, in the same place for everyone
+  const orb=add(new THREE.IcosahedronGeometry(.8),'#fff',0,1.2,0);
+  const rand=n=>{const v=Math.sin(n*12.9898)*43758.5453;return v-Math.floor(v)};
+  const TYPES=[['Speed','#ffd23f'],['Super jump','#4dff6a'],['Shield','#4da6ff']];
+  let taken={},tried=0,boost='',until=0;
+  room.child('taken').on('value',v=>taken=v.val()||{});
 
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.05),now=Date.now()+offset;
-    const phase=g?.phase,playing=phase==='play',meeting=phase==='meet';
-    const inGame=!!g?.ids.includes(uid),asleep=phase&&phase!=='over'&&(!inGame||!!players[uid]?.out);
-    const bad=g?.bad===uid;
+    const left=match?Math.ceil((match.start+length*1000-now)/1000):0,running=left>0;
+    const amIt=running&&it?.id===uid,frozen=amIt&&now-it.at<3000;
+    if(amIt&&!frozen)score+=dt;
     let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;
     let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;
-    const len=Math.max(1,Math.hypot(f,s)),v=meeting?0:dt*10/len;
-    const dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
-    if(dx||dz)self.rotation.y=Math.atan2(dx,dz);
-    if(free(self.position.x+dx,self.position.z))self.position.x+=dx;
-    if(free(self.position.x,self.position.z+dz))self.position.z+=dz;
+    if(Date.now()>until)boost='';
+    const len=Math.max(1,Math.hypot(f,s)),v=frozen?0:dt*(amIt?11:10)*(boost==='Speed'?1.6:1)/len;
+    if(!frozen&&Math.hypot(f,s)>.1)self.rotation.y=Math.atan2(-Math.sin(yaw)*f+Math.cos(yaw)*s,-Math.cos(yaw)*f-Math.sin(yaw)*s);
+    const x=self.position.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v;
+    const z=self.position.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+    if(free(x,self.position.z))self.position.x=x;
+    if(free(self.position.x,z))self.position.z=z;
     const floor=Math.max(0,...over(self.position.x,self.position.z).filter(k=>self.position.y>=k[4]-.05).map(k=>k[4]));
-    if(wantJump&&!meeting&&self.position.y<=floor+.01)vy=12;
+    if(wantJump&&self.position.y<=floor+.01&&!frozen)vy=boost==='Super jump'?18:12;
     wantJump=false;vy-=30*dt;self.position.y+=vy*dt;
     if(self.position.y<=floor){self.position.y=floor;vy=0}
-    if(self.position.y<.1&&pads.some(([a,c])=>near(a,c)<1.5))vy=19;
-
-    const order=Object.keys(players).sort();
-    self.body.material.color.set(COLORS[order.indexOf(uid)%8]||'#fff');
-    self.rotation.z=asleep?1.4:0;
-    target=null;let body=false;
+    if(self.position.y<.1&&pads.some(([a,c])=>Math.hypot(self.position.x-a,self.position.z-c)<1.5))vy=19;
+    const slot=Math.floor(now/10000),type=Math.floor(rand(slot)*3);
+    for(let k=1;k<20;k++){orb.position.x=rand(slot+k*.37)*50-25;orb.position.z=rand(slot+k*.71)*50-25;if(!over(orb.position.x,orb.position.z).length)break}
+    orb.visible=!taken[slot];orb.material.color.set(TYPES[type][1]);orb.rotation.y+=dt*3;
+    if(orb.visible&&tried!==slot&&self.position.distanceTo(new THREE.Vector3(orb.position.x,0,orb.position.z))<1.8){
+      tried=slot;
+      room.child('taken/'+slot).transaction(c=>c===null?uid:undefined,(e,ok)=>{if(ok){boost=TYPES[type][0];until=Date.now()+6000}});
+    }
+    $('power').textContent=boost?boost+' '+Math.ceil((until-Date.now())/1000)+'s':'Grab the glowing gem';
+    self.body.material.color.set(amIt?'#ff3d8b':'#35e0d0');
     for(const id in meshes){
-      const m=meshes[id],q=players[id];if(!q)continue;
-      const out=playing||meeting?!!q.out||!g.ids.includes(id):false;
-      m.body.material.color.set(COLORS[order.indexOf(id)%8]);
-      m.rotation.z=out?1.4:0;
-      m.visible=!out||asleep||(!q.gone&&g.ids.includes(id));
-      const d=self.position.distanceTo(m.position);
-      if(!out&&d<2.5)target=id;
-      if(out&&!q.gone&&g.ids.includes(id)&&d<4)body=true;
-      // Proximity voice: full within 3 steps, silent beyond 15. Sleepers are heard only by sleepers.
-      const p=peers[id];
-      if(p?.gain)p.gain.gain.value=out&&!asleep?0:meeting||!playing?1:Math.max(0,Math.min(1,(15-d)/12));
+      meshes[id].body.material.color.set(running&&it?.id===id?'#ff3d8b':'#35e0d0');
+      if(amIt&&!frozen&&!players[id]?.sh&&self.position.distanceTo(meshes[id].position)<1.5)
+        room.child('it').transaction(c=>c&&c.id===uid?{id,at:firebase.database.ServerValue.TIMESTAMP}:undefined);
     }
-
-    // Chores: stand in a yellow ring for 3 seconds
-    let at=-1;
-    spots.forEach(([a,c],i)=>{rings[i].visible=!bad&&!mine.has(i)&&mine.size<3;if(rings[i].visible&&near(a,c)<1.5)at=i});
-    work=playing&&inGame&&at>=0?work+dt:0;
-    if(work>3){mine.add(at);work=0;room.child('players/'+uid+'/done').set(mine.size)}
-
-    $('act').classList.toggle('hide',!(playing&&bad&&!asleep));
-    const wait=Math.ceil((napAt-Date.now())/1000);
-    $('act').disabled=wait>0||!target;
-    $('act').textContent=wait>0?'Sleep in '+wait+'s':'Put to sleep';
-    $('meet').classList.toggle('hide',!(playing&&!asleep&&(body||(!rang&&near(0,26)<4))));
-    $('meet').textContent=body?'Report sleeper':'Ring the bell';
-
-    const alive=ids().filter(i=>!players[i].out);
-    const left=meeting?Math.max(0,Math.ceil((g.t+60000-now)/1000)):0;
-    if(meeting&&!asleep&&shown!==g.t){
-      shown=g.t;$('vote').textContent='Talk, then vote';
-      for(const i of [...alive,'skip']){
-        const b=document.createElement('button');b.textContent=i==='skip'?'Skip vote':players[i].name;
-        b.onclick=()=>{room.child('players/'+uid+'/vote').set(i);$('vote').textContent='Vote sent'};
-        $('vote').append(b);
-      }
+    // If "it" left the room, one remaining player takes over
+    if(it&&players[uid]&&!players[it.id]&&Object.keys(players).sort()[0]===uid){it={id:uid,at:now};room.child('it').set(it)}
+    const ranked=Object.entries(players).map(([id,p])=>({name:p.name,t:id===uid?score:p.score||0})).sort((a,b)=>a.t-b.t);
+    $('state').textContent=!match?'Practice. Waiting to start.':!running?(ranked[0]?.name||'')+' wins!':frozen?'You’re it. Wait '+Math.ceil((3000-now+it.at)/1000):amIt?'You’re it. Catch someone!':(players[it?.id]?.name||'Someone')+' is it. Run!';
+    const over_=match&&!running;
+    $('end').classList.toggle('hide',!over_||closed===match?.start);
+    if(over_){
+      $('winner').textContent=(ranked[0]?.name||'')+' wins!';
+      $('final').textContent=ranked.map((p,i)=>(i+1)+'. '+p.name+'  '+Math.floor(p.t)+'s as it').join('\n');
     }
-    $('vote').classList.toggle('hide',!meeting||asleep);
-
-    // The host counts votes and decides who wins
-    if(host()&&(playing||meeting)){
-      const crew=ids().filter(i=>i!==g.bad);
-      let winner=!players[g.bad]?'crew':crew.filter(i=>!players[i].out).length<=1?'bad':crew.every(i=>players[i].done>=3)?'crew':null;
-      if(!winner&&meeting&&(left===0||alive.every(i=>players[i].vote))){
-        const n={};for(const i of alive){const c=players[i].vote;if(c)n[c]=(n[c]||0)+1}
-        const top=Object.entries(n).sort((a,b)=>b[1]-a[1]);
-        const gone=top[0]&&top[0][1]!==top[1]?.[1]&&top[0][0]!=='skip'?top[0][0]:null;
-        if(gone===g.bad)winner='crew';
-        else{
-          const u={'g/phase':'play'};
-          for(const i of ids())if(players[i].out||i===gone){u['players/'+i+'/out']=true;u['players/'+i+'/gone']=true}
-          room.update(u);
-        }
-      }
-      if(winner)room.update({'g/phase':'over','g/winner':winner});
-    }
-
-    $('state').textContent=!g?'Waiting for 3 or more cats':phase==='over'?'Game over':meeting?'Meeting: '+left+'s':asleep?(inGame?'You’re asleep. Finish your chores.':'Watching until the next game'):bad?'You are the Trickster':'Chores '+mine.size+'/3';
-    $('timer').textContent=work>0?'Working… '+Math.ceil(3-work)+'s':'';
-    $('power').textContent='';
-    $('board').textContent='Cats\n'+Object.values(players).map(p=>p.name).join('\n');
-    $('go').classList.toggle('hide',playing||meeting||!host()||order.length<3);
-    $('end').classList.toggle('hide',phase!=='over'||closed===round);
-    if(phase==='over'){
-      $('winner').textContent=g.winner==='bad'?'The Trickster wins!':'The cats win!';
-      $('final').textContent='Trickster: '+(players[g.bad]?.name||'left the game');
-    }
+    $('timer').textContent=running?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
+    $('board').textContent='Time as it\n'+ranked.map(p=>p.name+'  '+Math.floor(p.t)+'s').join('\n');
+    $('go').classList.toggle('hide',running||Object.keys(players).sort()[0]!==uid||ranked.length<2);
     camera.position.set(self.position.x+Math.sin(yaw)*11,self.position.y+9,self.position.z+Math.cos(yaw)*11);
     camera.lookAt(self.position.x,self.position.y+1,self.position.z);
-    if(Date.now()-lastSend>100){lastSend=Date.now();room.child('players/'+uid).update({x:+self.position.x.toFixed(2),y:+self.position.y.toFixed(2),z:+self.position.z.toFixed(2)})}
+    if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({sh:boost==='Shield',score:+score.toFixed(1),y:+self.position.y.toFixed(2),x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
     renderer.render(scene,camera);
   });
 }
@@ -327,10 +269,7 @@ function peer(id){
   pc.waiting=[];pc.audio=new Audio();pc.audio.autoplay=true;
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   pc.onicecandidate=e=>e.candidate&&send(id,{ice:e.candidate});
-  pc.ontrack=e=>{
-    pc.audio.srcObject=e.streams[0];pc.audio.muted=true;pc.audio.play().catch(()=>{});
-    pc.gain=tune.createGain();tune.createMediaStreamSource(e.streams[0]).connect(pc.gain).connect(tune.destination);
-  };
+  pc.ontrack=e=>{pc.audio.srcObject=e.streams[0];pc.audio.play().catch(()=>{})};
   pc.onconnectionstatechange=show;
   peers[id]=pc;show();return pc;
 }
@@ -360,7 +299,6 @@ $('voice').onclick=async()=>{
   }catch(e){$('voice').textContent='Voice error: '+e.name+' '+e.message+' (tap to retry)';$('voice').disabled=false}
 };
 // Phones may block sound until the screen is touched
-addEventListener('pointerdown',()=>tune?.resume());
 addEventListener('pointerdown',()=>Object.values(peers).forEach(p=>p.audio.play().catch(()=>{})));
 $('mute').onclick=()=>{const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute mic':'Unmute mic'};
 </script>
