@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Neon Tag</title>
+<title>Chain Cock</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#21184a;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
 button,input{font:inherit;border-radius:10px;padding:11px 14px;border:0}button{background:#ffd23f;color:#21184a;font-weight:bold;cursor:pointer}
@@ -21,15 +21,15 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
 </head>
 <body>
 <div id="menu">
-  <h1>Neon Tag</h1>
-  <p>If you’re pink, you’re “it”. Touch someone to pass it on.</p>
+  <h1>Chain Cock</h1>
+  <p>Pink cats are the chain. Get caught and you join hands with them. Stay free until time runs out!</p>
   <input id="name" maxlength="16" placeholder="Your nickname">
   <select id="map"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select>
   <select id="length"><option value="120">Match: 2 minutes</option><option value="180">Match: 3 minutes</option><option value="300">Match: 5 minutes</option></select>
   <button id="create">Create room</button>
   <input id="code" maxlength="6" placeholder="Room code">
   <button id="join">Join room</button>
-  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. The least time as “it” wins.</p>
+  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. Only the two ends of the chain can catch.</p>
 </div>
 <div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
 <div id="joy" class="off"></div>
@@ -90,10 +90,10 @@ async function enter(create){
     room=db.ref('rooms/'+code);
     const me={name,x:Math.random()*20-10,y:0,z:22,score:0};
     let map=+$('map').value;
-    if(create)await room.set({game:'tag',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
+    if(create)await room.set({game:'chain',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
     else{
       const s=await room.get();
-      if(s.child('game').val()!=='tag')throw Error('No tag room with that code.');
+      if(s.child('game').val()!=='chain')throw Error('No tag room with that code.');
       if(s.child('players').numChildren()>=8)throw Error('Room is full (8 players).');
       map=s.child('map').val()||0;
       await room.child('players/'+uid).set(me);
@@ -163,7 +163,9 @@ function start(me,blocks,length){
   room.child('match').on('value',s=>{match=s.val();if(match&&match.start!==seen){seen=match.start;score=0}});
   $('go').onclick=()=>{
     const ids=Object.keys(players),start=Date.now()+offset;
-    room.update({match:{start},it:{id:ids[Math.floor(Math.random()*ids.length)],at:start}});
+    const u={match:{start}},first=ids[Math.floor(Math.random()*ids.length)];
+    for(const i of ids)u['players/'+i+'/c']=i===first?start:null;
+    room.update(u);
   };
   $('jump').onpointerdown=()=>wantJump=true;
   let closed=0;
@@ -203,11 +205,15 @@ function start(me,blocks,length){
   let taken={},tried=0,boost='',until=0;
   room.child('taken').on('value',v=>taken=v.val()||{});
 
+  const hands=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#ff3d8b'}));
+  hands.frustumCulled=false;scene.add(hands);
   renderer.setAnimationLoop(()=>{
     const dt=Math.min(clock.getDelta(),.05),now=Date.now()+offset;
     const left=match?Math.ceil((match.start+length*1000-now)/1000):0,running=left>0;
-    const amIt=running&&it?.id===uid,frozen=amIt&&now-it.at<3000;
-    if(amIt&&!frozen)score+=dt;
+    // The chain, in the order players joined it
+    const chain=running?Object.keys(players).filter(i=>players[i].c>=match.start).sort((a,b)=>players[a].c-players[b].c):[];
+    const link=chain.indexOf(uid),amIt=link>=0,frozen=amIt&&now-match.start<3000;
+    const isEnd=link===0||link===chain.length-1;
     let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;
     let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;
     if(Date.now()>until)boost='';
@@ -232,23 +238,30 @@ function start(me,blocks,length){
     $('power').textContent=boost?boost+' '+Math.ceil((until-Date.now())/1000)+'s':'Grab the glowing gem';
     self.body.material.color.set(amIt?'#ff3d8b':'#35e0d0');
     for(const id in meshes){
-      meshes[id].body.material.color.set(running&&it?.id===id?'#ff3d8b':'#35e0d0');
-      if(amIt&&!frozen&&!players[id]?.sh&&self.position.distanceTo(meshes[id].position)<1.5)
-        room.child('it').transaction(c=>c&&c.id===uid?{id,at:firebase.database.ServerValue.TIMESTAMP}:undefined);
+      meshes[id].body.material.color.set(chain.includes(id)?'#ff3d8b':'#35e0d0');
+      if(amIt&&isEnd&&!frozen&&!chain.includes(id)&&!players[id]?.sh&&self.position.distanceTo(meshes[id].position)<1.5)
+        room.child('players/'+id+'/c').transaction(c=>c>=match.start?undefined:firebase.database.ServerValue.TIMESTAMP);
     }
-    // If "it" left the room, one remaining player takes over
-    if(it&&players[uid]&&!players[it.id]&&Object.keys(players).sort()[0]===uid){it={id:uid,at:now};room.child('it').set(it)}
-    const ranked=Object.entries(players).map(([id,p])=>({name:p.name,t:id===uid?score:p.score||0})).sort((a,b)=>a.t-b.t);
-    $('state').textContent=!match?'Practice. Waiting to start.':!running?(ranked[0]?.name||'')+' wins!':frozen?'You’re it. Wait '+Math.ceil((3000-now+it.at)/1000):amIt?'You’re it. Catch someone!':(players[it?.id]?.name||'Someone')+' is it. Run!';
-    const over_=match&&!running;
-    $('end').classList.toggle('hide',!over_||closed===match?.start);
-    if(over_){
-      $('winner').textContent=(ranked[0]?.name||'')+' wins!';
-      $('final').textContent=ranked.map((p,i)=>(i+1)+'. '+p.name+'  '+Math.floor(p.t)+'s as it').join('\n');
+    // Holding hands: neighbours in the chain can't drift far apart
+    for(const n of [chain[link-1],chain[link+1]])if(amIt&&n&&meshes[n]){
+      const p=meshes[n].position,dx=p.x-self.position.x,dz=p.z-self.position.z,d=Math.hypot(dx,dz);
+      if(d>3){const k=(d-3)/d*.2;if(free(self.position.x+dx*k,self.position.z+dz*k)){self.position.x+=dx*k;self.position.z+=dz*k}}
     }
+    const spot=i=>i===uid?self.position:meshes[i]?.position;
+    hands.geometry.setFromPoints(chain.map(spot).filter(Boolean).map(p=>new THREE.Vector3(p.x,p.y+1,p.z)));
+    const all=Object.keys(players),safe=all.filter(i=>!chain.includes(i));
+    // If the whole chain leaves, the host picks a new catcher
+    if(running&&!chain.length&&all.sort()[0]===uid)room.child('players/'+uid+'/c').set(now);
+    if(running&&chain.length&&!safe.length)room.child('match/start').set(match.start-length*1000);
+    const survivors=match?Object.values(players).filter(p=>!(p.c>=match.start)).map(p=>p.name):[];
+    const result=survivors.length?survivors.join(', ')+' escaped!':'The chain caught everyone!';
+    $('state').textContent=!match?'Practice. Waiting to start.':!running?result:frozen?'You start the chain. Wait…':amIt?(isEnd?'Catch with your free hand!':'Hold on and block them!'):'Run! Stay free.';
     $('timer').textContent=running?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
-    $('board').textContent='Time as it\n'+ranked.map(p=>p.name+'  '+Math.floor(p.t)+'s').join('\n');
-    $('go').classList.toggle('hide',running||Object.keys(players).sort()[0]!==uid||ranked.length<2);
+    $('board').textContent=running?'Chain: '+chain.length+'\nFree: '+safe.length:'';
+    $('go').classList.toggle('hide',running||all.sort()[0]!==uid||all.length<2);
+    const ended=match&&!running;
+    $('end').classList.toggle('hide',!ended||closed===match?.start);
+    if(ended){$('winner').textContent=result;$('final').textContent=''}
     camera.position.set(self.position.x+Math.sin(yaw)*11,self.position.y+9,self.position.z+Math.cos(yaw)*11);
     camera.lookAt(self.position.x,self.position.y+1,self.position.z);
     if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({sh:boost==='Shield',score:+score.toFixed(1),y:+self.position.y.toFixed(2),x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
