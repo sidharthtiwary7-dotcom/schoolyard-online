@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chain Cock</title>
+<title>Neon Tag</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#21184a;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif}
 button,input{font:inherit;border-radius:10px;padding:11px 14px;border:0}button{background:#ffd23f;color:#21184a;font-weight:bold;cursor:pointer}
@@ -21,19 +21,20 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
 </head>
 <body>
 <div id="menu">
-  <h1>Chain Cock</h1>
-  <p>Pink cats are the chain. Get caught and you join hands with them. Stay free until time runs out!</p>
+  <h1>Neon Tag</h1>
+  <p>Normal: pass “it” on. Chain: caught cats join hands until everyone is caught.</p>
   <input id="name" maxlength="16" placeholder="Your nickname">
+  <select id="mode"><option value="normal">Mode: Normal tag</option><option value="chain">Mode: Chain tag (Chain Cock)</option></select>
   <select id="map"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select>
   <select id="length"><option value="120">Match: 2 minutes</option><option value="180">Match: 3 minutes</option><option value="300">Match: 5 minutes</option></select>
   <button id="create">Create room</button>
   <input id="code" maxlength="6" placeholder="Room code">
   <button id="join">Join room</button>
-  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. Only the two ends of the chain can catch.</p>
+  <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. </p>
 </div>
 <div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
 <div id="joy" class="off"></div>
-<div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
+<div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><select id="nextmap"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -55,7 +56,10 @@ let match=null,score=0,seen=0,vy=0,wantJump=false;
 // Each block: x, z, width, depth, height. Up to 2 high can be jumped onto.
 const MAPS=[
   [[-12,-12,6,6,2],[12,-12,6,6,2],[-12,12,6,6,2],[12,12,6,6,2],[0,0,8,8,1.5],[0,-18,10,2,1],[-20,0,2,10,1],[20,0,2,10,1]],
-  [[-8,0,6,6,1.5],[-14,0,6,6,3],[-20,0,6,6,4.5],[8,0,6,6,1.5],[14,0,6,6,3],[20,0,6,6,4.5],[0,-14,14,4,2],[0,10,14,2,1]],
+  [[0,0,14,14,1.5],[0,0,9,9,3],[0,0,4,4,4.5],
+   [-18,-18,8,8,1.5],[-18,-18,4,4,3],[18,-18,8,8,1.5],[18,-18,4,4,3],
+   [-18,18,8,8,1.5],[-18,18,4,4,3],[18,18,8,8,1.5],[18,18,4,4,3],
+   [0,-18,20,3,1.5],[-22,0,3,14,1.5],[22,0,3,14,1.5]],
   [[-15,-10,20,2,4],[15,-10,20,2,4],[0,0,24,2,4],[-15,10,20,2,4],[15,10,20,2,4],[-18,0,2,6,1.5],[18,0,2,6,1.5],[0,-20,2,10,1.5]]
 ];
 
@@ -90,16 +94,17 @@ async function enter(create){
     room=db.ref('rooms/'+code);
     const me={name,x:Math.random()*20-10,y:0,z:22,score:0};
     let map=+$('map').value;
-    if(create)await room.set({game:'chain',map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
+    if(create)await room.set({game:'neon2',mode:$('mode').value,map,length:+$('length').value,it:{id:uid,at:0},players:{[uid]:me}});
     else{
       const s=await room.get();
-      if(s.child('game').val()!=='chain')throw Error('No tag room with that code.');
+      if(s.child('game').val()!=='neon2')throw Error('No tag room with that code.');
       if(s.child('players').numChildren()>=8)throw Error('Room is full (8 players).');
       map=s.child('map').val()||0;
       await room.child('players/'+uid).set(me);
     }
     await room.child('players/'+uid).onDisconnect().remove();
-    start(me,MAPS[map],(await room.child('length').get()).val()||180);
+    const mode=(await room.child('mode').get()).val();
+    start(me,mode,(await room.child('length').get()).val()||180);
     $('board').classList.remove('hide');$('jump').classList.remove('hide');
     $('menu').classList.add('hide');$('hud').classList.remove('hide');$('joy').classList.remove('off');
     $('room').textContent='Room '+code;
@@ -125,7 +130,8 @@ function avatar(name){
   return g;
 }
 
-function start(me,blocks,length){
+function start(me,mode,length){
+  const blocks=[];
   const scene=new THREE.Scene();const sky=document.createElement('canvas');sky.width=2;sky.height=256;
   const k2=sky.getContext('2d'),gr=k2.createLinearGradient(0,0,0,256);
   gr.addColorStop(0,'#0b0830');gr.addColorStop(.55,'#4a2a8a');gr.addColorStop(1,'#ff7ab0');k2.fillStyle=gr;k2.fillRect(0,0,2,256);
@@ -154,12 +160,18 @@ function start(me,blocks,length){
     glow.addColorStop(0,i%2?'#39a67a66':'#17575f66');glow.addColorStop(1,'#247a6800');t2.fillStyle=glow;t2.fillRect(x-q,y-q,q*2,q*2)}
   const lawn=new THREE.Mesh(new THREE.PlaneGeometry(62,62),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(turf)}));
   lawn.rotation.x=-Math.PI/2;scene.add(lawn);
-  for(const [x,z,w,d,h] of blocks){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:h>2?'#5a3fd1':h>1?'#7c5cff':'#ffd23f'}));m.position.set(x,h/2,z);scene.add(m);
+  const walls=new THREE.Group();scene.add(walls);
+  let mapNow=0;
+  const build=i=>{
+    mapNow=i;walls.clear();blocks.splice(0,blocks.length,...MAPS[i]);
+  for(const [x,z,w,d,h] of blocks){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:h>2?'#5a3fd1':h>1?'#7c5cff':'#ffd23f'}));m.position.set(x,h/2,z);walls.add(m);
     m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),new THREE.LineBasicMaterial({color:'#7ffcff'})))}
+  };
   const self=avatar(me.name);self.position.set(me.x,0,me.z);scene.add(self);
 
   db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
-  room.child('it').on('value',s=>it=s.val());
+  room.child('map').on('value',v=>{build(v.val()||0);$('nextmap').value=mapNow;self.position.set(Math.random()*20-10,0,22)});
+  $('nextmap').onchange=()=>room.child('map').set(+$('nextmap').value);
   room.child('match').on('value',s=>{match=s.val();if(match&&match.start!==seen){seen=match.start;score=0}});
   $('go').onclick=()=>{
     const ids=Object.keys(players),start=Date.now()+offset;
@@ -211,8 +223,10 @@ function start(me,blocks,length){
     const dt=Math.min(clock.getDelta(),.05),now=Date.now()+offset;
     const left=match?Math.ceil((match.start+length*1000-now)/1000):0,running=left>0;
     // The chain, in the order players joined it
-    const chain=running?Object.keys(players).filter(i=>players[i].c>=match.start).sort((a,b)=>players[a].c-players[b].c):[];
-    const link=chain.indexOf(uid),amIt=link>=0,frozen=amIt&&now-match.start<3000;
+    let chain=running?Object.keys(players).filter(i=>players[i].c>=match.start).sort((a,b)=>players[a].c-players[b].c):[];
+    if(mode==='normal')chain=chain.slice(-1);
+    const link=chain.indexOf(uid),amIt=link>=0,frozen=amIt&&now-(mode==='normal'?players[uid].c:match.start)<3000;
+    if(mode==='normal'&&amIt&&!frozen)score+=dt;
     const isEnd=link===0||link===chain.length-1;
     let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-stick.y;
     let s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+stick.x;
@@ -240,7 +254,7 @@ function start(me,blocks,length){
     for(const id in meshes){
       meshes[id].body.material.color.set(chain.includes(id)?'#ff3d8b':'#35e0d0');
       if(amIt&&isEnd&&!frozen&&!chain.includes(id)&&!players[id]?.sh&&self.position.distanceTo(meshes[id].position)<1.5)
-        room.child('players/'+id+'/c').transaction(c=>c>=match.start?undefined:firebase.database.ServerValue.TIMESTAMP);
+        mode==='normal'?room.child('players').update({[id+'/c']:firebase.database.ServerValue.TIMESTAMP,[uid+'/c']:null}):room.child('players/'+id+'/c').transaction(c=>c>=match.start?undefined:firebase.database.ServerValue.TIMESTAMP);
     }
     // Holding hands: neighbours in the chain can't drift far apart
     for(const n of [chain[link-1],chain[link+1]])if(amIt&&n&&meshes[n]){
@@ -252,16 +266,19 @@ function start(me,blocks,length){
     const all=Object.keys(players),safe=all.filter(i=>!chain.includes(i));
     // If the whole chain leaves, the host picks a new catcher
     if(running&&!chain.length&&all.sort()[0]===uid)room.child('players/'+uid+'/c').set(now);
-    if(running&&chain.length&&!safe.length)room.child('match/start').set(match.start-length*1000);
+    if(mode==='chain'&&running&&chain.length&&!safe.length)room.child('match/start').set(match.start-length*1000);
     const survivors=match?Object.values(players).filter(p=>!(p.c>=match.start)).map(p=>p.name):[];
-    const result=survivors.length?survivors.join(', ')+' escaped!':'The chain caught everyone!';
-    $('state').textContent=!match?'Practice. Waiting to start.':!running?result:frozen?'You start the chain. Wait…':amIt?(isEnd?'Catch with your free hand!':'Hold on and block them!'):'Run! Stay free.';
+    const ranked=Object.entries(players).map(([i,p])=>({name:p.name,t:i===uid?score:p.score||0})).sort((a,b)=>a.t-b.t);
+    const table=ranked.map((p,i)=>(i+1)+'. '+p.name+'  '+Math.floor(p.t)+'s as it').join('\n');
+    const result=mode==='normal'?(ranked[0]?.name||'')+' wins!':survivors.length?survivors.join(', ')+' escaped!':'The chain caught everyone!';
+    $('state').textContent=!match?'Practice. Waiting to start.':!running?result:frozen?'You start the chain. Wait…':amIt?(mode==='normal'?'You’re it. Catch someone!':isEnd?'Catch with your free hand!':'Hold on and block them!'):'Run! Stay free.';
     $('timer').textContent=running?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
-    $('board').textContent=running?'Chain: '+chain.length+'\nFree: '+safe.length:'';
+    $('board').textContent=!running?'':mode==='normal'?table:'Chain: '+chain.length+'\nFree: '+safe.length;
     $('go').classList.toggle('hide',running||all.sort()[0]!==uid||all.length<2);
     const ended=match&&!running;
     $('end').classList.toggle('hide',!ended||closed===match?.start);
-    if(ended){$('winner').textContent=result;$('final').textContent=''}
+    if(ended){$('winner').textContent=result;$('final').textContent=mode==='normal'?table:'';
+      $('nextmap').disabled=all.sort()[0]!==uid}
     camera.position.set(self.position.x+Math.sin(yaw)*11,self.position.y+9,self.position.z+Math.cos(yaw)*11);
     camera.lookAt(self.position.x,self.position.y+1,self.position.z);
     if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({sh:boost==='Shield',score:+score.toFixed(1),y:+self.position.y.toFixed(2),x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
