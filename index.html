@@ -32,7 +32,7 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
   <button id="join">Join room</button>
   <p id="msg">Move with WASD, arrows or the joystick. Jump with Space. Drag to turn. </p>
 </div>
-<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="listen">Listen only</button><button id="mute" class="hide">Mute mic</button></div>
+<div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
 <div id="joy" class="off"></div>
 <div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><select id="nextmode"><option value="normal">Mode: Normal tag</option><option value="chain">Mode: Chain tag (Chain Cock)</option></select><select id="nextmap"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -289,9 +289,6 @@ function start(me,mode,length){
 }
 
 // Voice chat: audio goes directly between players (WebRTC); Firebase only introduces them
-// Relay server for networks that block direct voice. Add your own provider's details inside the brackets:
-// {urls:'turn:YOUR_SERVER:3478',username:'YOUR_USERNAME',credential:'YOUR_PASSWORD'}
-const TURN=[];
 let mic;const peers={};
 function show(){
   const states=Object.values(peers).map(p=>p.connectionState);
@@ -300,7 +297,7 @@ function show(){
 const send=(to,data)=>room.child('signals/'+to).push({from:uid,data:JSON.stringify(data)});
 function peer(id){
   if(peers[id])return peers[id];
-  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},...TURN]});
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
   pc.waiting=[];pc.audio=new Audio();pc.audio.autoplay=true;
   mic.getTracks().forEach(t=>pc.addTrack(t,mic));
   pc.onicecandidate=e=>e.candidate&&send(id,{ice:e.candidate});
@@ -317,12 +314,11 @@ async function receive(from,d){
   }else if(pc.remoteDescription)await pc.addIceCandidate(d.ice);
   else pc.waiting.push(d.ice);
 }
-async function startVoice(listen){
-  $('listen').disabled=true;
+$('voice').onclick=async()=>{
   $('voice').disabled=true;$('voice').textContent='Allow the microphone…';
   try{
-    if(!listen&&!navigator.mediaDevices)throw Error('Open the https link in Chrome or Safari');
-    mic=listen?new MediaStream():await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    if(!navigator.mediaDevices)throw Error('Open the https link in Chrome or Safari');
+    mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
     const inbox=room.child('signals/'+uid),list=room.child('voice');
     await inbox.remove();await inbox.onDisconnect().remove();
     let queue=Promise.resolve();
@@ -330,12 +326,10 @@ async function startVoice(listen){
     list.on('child_removed',s=>{peers[s.key]?.close();delete peers[s.key];show()});
     const others=(await list.get()).val()||{};
     await list.child(uid).onDisconnect().remove();await list.child(uid).set(true);
-    for(const id in others)if(id!==uid){const pc=peer(id);if(listen)pc.addTransceiver('audio',{direction:'recvonly'});await pc.setLocalDescription();send(id,{sdp:pc.localDescription})}
-    show();$('listen').classList.add('hide');if(!listen)$('mute').classList.remove('hide');
-  }catch(e){$('voice').textContent='Voice error: '+e.name+' '+e.message+' (tap to retry)';$('voice').disabled=$('listen').disabled=false}
-}
-$('voice').onclick=()=>startVoice(false);
-$('listen').onclick=()=>startVoice(true);
+    for(const id in others)if(id!==uid){const pc=peer(id);await pc.setLocalDescription();send(id,{sdp:pc.localDescription})}
+    show();$('mute').classList.remove('hide');
+  }catch(e){$('voice').textContent='Voice error: '+e.name+' '+e.message+' (tap to retry)';$('voice').disabled=false}
+};
 // Phones may block sound until the screen is touched
 addEventListener('pointerdown',()=>Object.values(peers).forEach(p=>p.audio.play().catch(()=>{})));
 $('mute').onclick=()=>{const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;$('mute').textContent=t.enabled?'Mute mic':'Unmute mic'};
