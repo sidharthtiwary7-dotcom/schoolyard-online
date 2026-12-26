@@ -34,7 +34,7 @@ canvas{touch-action:none;display:block}.hide{display:none!important}
 </div>
 <div id="hud" class="hide"><span id="room"></span><span id="state"></span><span id="timer"></span><span id="power"></span><button id="music">Music off</button><button id="full">Full screen</button><button id="go" class="hide">Start match</button><button id="voice">Turn voice on</button><button id="mute" class="hide">Mute mic</button></div>
 <div id="joy" class="off"></div>
-<div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><select id="nextmap"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
+<div id="end" class="hide"><h2 id="winner"></h2><p id="final"></p><select id="nextmode"><option value="normal">Mode: Normal tag</option><option value="chain">Mode: Chain tag (Chain Cock)</option></select><select id="nextmap"><option value="0">Map: Block yard</option><option value="1">Map: Stairways</option><option value="2">Map: Maze</option></select><button id="again">Play again</button> <button id="exit">Exit</button></div><div id="board" class="hide"></div><button id="jump" class="hide">Jump</button>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -171,6 +171,8 @@ function start(me,mode,length){
 
   db.ref('.info/serverTimeOffset').on('value',s=>offset=s.val()||0);
   room.child('map').on('value',v=>{build(v.val()||0);$('nextmap').value=mapNow;self.position.set(Math.random()*20-10,0,22)});
+  room.child('mode').on('value',v=>{mode=v.val()||'normal';$('nextmode').value=mode});
+  $('nextmode').onchange=()=>room.child('mode').set($('nextmode').value);
   $('nextmap').onchange=()=>room.child('map').set(+$('nextmap').value);
   room.child('match').on('value',s=>{match=s.val();if(match&&match.start!==seen){seen=match.start;score=0}});
   $('go').onclick=()=>{
@@ -278,7 +280,7 @@ function start(me,mode,length){
     const ended=match&&!running;
     $('end').classList.toggle('hide',!ended||closed===match?.start);
     if(ended){$('winner').textContent=result;$('final').textContent=mode==='normal'?table:'';
-      $('nextmap').disabled=all.sort()[0]!==uid}
+      $('nextmap').disabled=$('nextmode').disabled=all.sort()[0]!==uid}
     camera.position.set(self.position.x+Math.sin(yaw)*11,self.position.y+9,self.position.z+Math.cos(yaw)*11);
     camera.lookAt(self.position.x,self.position.y+1,self.position.z);
     if(now-lastSend>100){lastSend=now;room.child('players/'+uid).update({sh:boost==='Shield',score:+score.toFixed(1),y:+self.position.y.toFixed(2),x:+self.position.x.toFixed(2),z:+self.position.z.toFixed(2)})}
